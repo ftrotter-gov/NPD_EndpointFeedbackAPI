@@ -12,6 +12,9 @@ The rest of this document specifies the API: where to send a report, what fields
 it contains, the vocabulary for describing problems, and what the directory sends
 back.
 
+Implementers who want a condensed quick-start rather than the full contract
+should read the [Client Implementation Guide](ClientImplementation.md).
+
 Status: Initial design proposal, document version 0.2. The URL, fields, and
 NPD-specific code values below are proposed, not an existing NPD API contract.
 
