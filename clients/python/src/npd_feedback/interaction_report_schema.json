@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "InteractionReport",
+  "description": "NPD Endpoint Feedback API payload. Single source of the wire contract: the structure below plus the enums, formats, x-stageCodes pairing and x-limits.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "reportId", "reporterRole", "interaction", "outcome", "issues"],
+  "properties": {
+    "schemaVersion": { "type": "string", "enum": ["1.0"] },
+    "reportId": { "type": "string" },
+    "reporterRole": { "type": "string", "enum": ["requester", "responder"] },
+    "counterpartyReference": { "type": "string" },
+    "counterpartyFpi": { "type": "string" },
+    "endpointReference": { "type": "string" },
+    "interaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startedAt", "endedAt"],
+      "properties": {
+        "startedAt": { "type": "string" },
+        "endedAt": { "type": "string" },
+        "fhirVersion": { "type": "string" },
+        "operation": { "type": "string" },
+        "resourceType": { "type": "string" },
+        "httpMethod": { "type": "string" },
+        "httpStatus": { "type": "integer" }
+      }
+    },
+    "outcome": { "type": "string", "enum": ["success", "partial-success", "failure", "unknown"] },
+    "rating": { "type": "integer" },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["stage", "code", "severity"],
+        "properties": {
+          "stage": { "type": "string" },
+          "code": { "type": "string" },
+          "severity": { "type": "string", "enum": ["error", "warning", "information"] },
+          "description": { "type": "string" }
+        }
+      }
+    }
+  },
+  "x-stageCodes": {
+    "directory-discovery": ["organization-not-found", "endpoint-missing", "directory-data-mismatch"],
+    "documentation": ["documentation-missing", "documentation-unreachable", "documentation-inaccurate"],
+    "connection": ["dns-failure", "tls-failure", "connection-refused", "timeout"],
+    "authentication": ["credentials-rejected", "token-endpoint-unreachable"],
+    "authorization": ["insufficient-scope", "organization-not-authorized", "identity-unverifiable"],
+    "fhir-processing": ["unsupported-operation", "unsupported-fhir-version", "invalid-resource", "unexpected-response"],
+    "service-operation": ["rate-limited", "service-unavailable"],
+    "other": ["other"]
+  },
+  "x-limits": {
+    "ratingMin": 1,
+    "ratingMax": 5,
+    "descriptionMaxLength": 1000,
+    "issuesMaxItems": 50,
+    "maxBodyBytes": 262144,
+    "maxClockSkewSeconds": 300,
+    "maxAgeDays": 30
+  }
+}

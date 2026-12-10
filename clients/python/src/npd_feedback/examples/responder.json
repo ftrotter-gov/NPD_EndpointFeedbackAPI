@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "44444444-4444-4444-8444-444444444444",
+  "reporterRole": "responder",
+  "counterpartyReference": "Organization/example-requester",
+  "endpointReference": "Endpoint/example-fhir-base",
+  "interaction": {
+    "startedAt": "2026-12-09T15:05:00Z",
+    "endedAt": "2026-12-09T15:05:03Z",
+    "fhirVersion": "4.0.1",
+    "operation": "search-type",
+    "resourceType": "Practitioner",
+    "httpMethod": "GET",
+    "httpStatus": 401
+  },
+  "outcome": "success",
+  "issues": [
+    { "stage": "authentication", "code": "credentials-rejected", "severity": "information", "description": "Presented credentials were not recognized, so the request was rejected as designed." }
+  ]
+}

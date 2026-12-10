@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "99999999-0000-4000-8000-000000000003",
+  "reporterRole": "requester",
+  "interaction": { "startedAt": "2026-12-09T15:00:00Z", "endedAt": "2026-12-09T15:00:04Z", "httpStatus": 200 },
+  "outcome": "failure",
+  "issues": [ { "stage": "connection", "code": "credentials-rejected", "severity": "error" } ]
+}
