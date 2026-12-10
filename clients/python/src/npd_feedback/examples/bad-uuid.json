@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "not-a-uuid",
+  "reporterRole": "requester",
+  "interaction": { "startedAt": "2026-12-09T15:00:00Z", "endedAt": "2026-12-09T15:00:04Z", "httpStatus": 200 },
+  "outcome": "success",
+  "issues": []
+}

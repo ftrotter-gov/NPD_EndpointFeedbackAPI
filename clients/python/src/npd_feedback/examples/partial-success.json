@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "33333333-3333-4333-8333-333333333333",
+  "reporterRole": "responder",
+  "counterpartyReference": "Organization/example-requester",
+  "interaction": {
+    "startedAt": "2026-12-09T15:10:00Z",
+    "endedAt": "2026-12-09T15:10:08Z",
+    "fhirVersion": "4.0.1",
+    "operation": "search-type",
+    "resourceType": "Organization",
+    "httpMethod": "GET",
+    "httpStatus": 200
+  },
+  "outcome": "partial-success",
+  "rating": 4,
+  "issues": [
+    { "stage": "directory-discovery", "code": "directory-data-mismatch", "severity": "information", "description": "Directory listing address differed from the endpoint's own metadata." }
+  ]
+}

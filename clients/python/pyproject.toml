@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "npd-feedback"
+version = "0.1.0"
+description = "Command-line client for the NPD Endpoint Feedback API"
+readme = "README.md"
+requires-python = ">=3.9"
+keywords = ["fhir", "npd", "cms", "interoperability", "directory"]
+dependencies = []
+
+[project.scripts]
+npd-feedback = "npd_feedback.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/ftrotter-gov/NPD_EndpointFeedbackAPI"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+npd_feedback = ["interaction_report_schema.json", "examples/*.json"]
