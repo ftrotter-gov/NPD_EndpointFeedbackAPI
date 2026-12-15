@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "22222222-2222-4222-8222-222222222222",
+  "reporterRole": "requester",
+  "counterpartyReference": "Organization/example-payer",
+  "endpointReference": "Endpoint/example-fhir-base",
+  "interaction": {
+    "startedAt": "2026-12-09T15:05:00Z",
+    "endedAt": "2026-12-09T15:05:03Z",
+    "fhirVersion": "4.0.1",
+    "operation": "search-type",
+    "resourceType": "Practitioner",
+    "httpMethod": "GET",
+    "httpStatus": 401
+  },
+  "outcome": "failure",
+  "rating": 2,
+  "issues": [
+    { "stage": "connection", "code": "tls-failure", "severity": "warning", "description": "Server presented an expired certificate." },
+    { "stage": "authentication", "code": "credentials-rejected", "severity": "error", "description": "Client-credentials token request returned invalid_client." }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "55555555-5555-4555-8555-555555555555",
+  "reporterRole": "requester",
+  "counterpartyFpi": "5e4c4d18-0725-58ce-9477-d8482ea11016",
+  "interaction": {
+    "startedAt": "2026-12-09T16:20:00Z",
+    "endedAt": "2026-12-09T16:20:00Z"
+  },
+  "outcome": "failure",
+  "issues": [
+    { "stage": "directory-discovery", "code": "endpoint-missing", "severity": "error", "description": "The organization was located but no active endpoint record was published." }
+  ]
+}
