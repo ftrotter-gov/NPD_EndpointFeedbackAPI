@@ -256,6 +256,7 @@ required to explain the issue.
 | `authentication` | `credentials-rejected`, `token-endpoint-unreachable` |
 | `authorization` | `insufficient-scope`, `organization-not-authorized`, `identity-unverifiable` |
 | `fhir-processing` | `unsupported-operation`, `unsupported-fhir-version`, `invalid-resource`, `unexpected-response` |
+| `record-content` | `records-retired`, `record-conflation` |
 | `service-operation` | `rate-limited`, `service-unavailable` |
 | `other` | `other` |
 
@@ -263,6 +264,20 @@ Use `documentation-missing` when the needed documentation cannot be located and
 `documentation-unreachable` when its known address cannot be accessed. Use the
 description to identify whether the problem affected API documentation,
 authentication instructions, or documentation-discovery instructions.
+
+The `record-content` stage covers exchanges that succeed technically but return
+the wrong records. Use `records-retired` when the patient is known to have data
+at the site, the site reports that it has none, and the cause is known to be a
+data archival problem such as records aging out of the live system, moving to
+cold storage, or being lost in a system migration. It is not for an unexplained
+empty result; when the cause is unknown, use `unexpected-response` instead.
+
+Use `record-conflation` when records are returned for the patient but appear to
+belong to someone else, either another real patient or a test, synthetic, or
+demonstration patient present in production data. Identify which of those two
+cases applies in `description`. As with every issue, the description must not
+contain PII or PHI from either the requested patient or the incorrectly returned
+one; describe the problem, not the data.
 
 The `rate-limited` code describes the reported exchange, meaning the
 counterparty throttled the reporter. Throttling of this reporting API is a

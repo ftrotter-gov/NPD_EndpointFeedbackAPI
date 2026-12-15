@@ -74,6 +74,54 @@ Within an issue, `severity` is `"error"`, `"warning"`, or `"information"`.
 Omit optional fields you do not know rather than sending invented or zero-filled
 values.
 
+### Reporting record-content problems
+
+Some exchanges complete at the protocol level - the connection, authentication,
+and FHIR processing all work - but the records that come back are wrong. Use
+stage `record-content` for those, with one of these codes:
+
+| Code | When to use it |
+| --- | --- |
+| `records-retired` | The patient is known to have data at the site, the site reports that it has no data for that patient, and the cause is known to be a data archival problem (records aged out of the live system, moved to cold storage, or lost in a system migration) rather than a matching or authorization failure |
+| `record-conflation` | Records are returned for the patient, but they appear to belong to someone else: either another real patient, or a test/synthetic/demonstration patient left in the production dataset |
+
+Guidance for `records-retired`:
+
+- Only report this when the archival cause is actually known, for example the
+  counterparty said so, or their documentation describes a retention window that
+  covers the missing period. If you only know that expected data is missing and
+  you do not know why, use `fhir-processing` / `unexpected-response` instead.
+- An empty but technically valid response still counts. The exchange `outcome`
+  will usually be `"partial-success"`, with `severity` of `"warning"` or
+  `"error"` depending on whether the missing records blocked the use case.
+
+Guidance for `record-conflation`:
+
+- Case A, another patient's data: the returned records are internally consistent
+  but do not match the patient you requested, suggesting a patient-matching or
+  record-merge defect on the responder's side. This is a safety-relevant finding;
+  use `severity: "error"`.
+- Case B, test or fake patient data: the returned records look synthetic, for
+  example well-known test fixtures or obvious placeholder content, indicating
+  non-production data in a production response.
+- Say which case applies in `description`, and whether you were able to detect
+  the conflation before or only after the data was used.
+
+The no-PII/PHI limit still applies in full. Describe the *shape* of the problem,
+not the data: say "returned records are for a different patient than the one
+requested" or "returned bundle contains well-known synthetic test-patient data",
+never names, identifiers, dates of birth, record numbers, or clinical content
+from either the correct or the incorrect patient.
+
+```javascript
+{
+  "stage": "record-content",
+  "code": "record-conflation",
+  "severity": "error",
+  "description": "Returned records are for a different patient than the one requested; detected during reconciliation before use."
+}
+```
+
 ## Limits
 
 - Body must be no more than 256 KiB (`413` if exceeded)
