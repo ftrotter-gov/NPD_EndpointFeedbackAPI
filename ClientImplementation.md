@@ -1,13 +1,11 @@
 # Client Implementation Guide
 
-Report how an interoperability exchange with a National Provider Directory
-listing actually went. Either side of a FHIR exchange can independently submit a
-short report; over time these show which directory endpoints are genuinely
-usable.
+Either participant in a FHIR or Direct exchange can report how an endpoint
+listed in the National Provider Directory worked. Each participant submits a
+separate report describing what they observed.
 
-This is a condensed guide for client implementers. The full proposed contract,
-including the complete issue vocabulary and worked examples, is in the
-[README](README.md).
+See the [README](README.md) for the full proposal and
+[Complete examples](CompleteExamples.md) for JSON request bodies.
 
 Status: this document describes the same initial design proposal as the README
 (document version 0.2). The endpoints, fields, and values below are proposed,
@@ -65,62 +63,98 @@ An NPD UX interface for requesting and managing keys is planned.
 | `counterpartyReference` | Optional NPD reference to the other party, e.g. `"Organization/org-b"` |
 | `counterpartyFpi` | Optional Federated Payer Identifier, when the counterparty is a payer |
 | `endpointReference` | Optional NPD Endpoint record, e.g. `"Endpoint/endpoint-b"` |
+| `proposedEndpointAddress` | Suggested public service URL or bare Direct address, when known |
+| `missingEntity` | Object with a plain-text `name`, optional public `url`, and optional NPD `parentReference` |
 
 Within an issue, `severity` is `"error"`, `"warning"`, or `"information"`.
 `description` is optional but **required when `code` is `"other"`**. Allowed
 `stage` and `code` values come from the
-[issue vocabulary](README.md#proposed-issue-vocabulary).
+[issue vocabulary](npd_endpoint_connection_issue_vocabulary.md).
 
 Omit optional fields you do not know rather than sending invented or zero-filled
 values.
 
-### Reporting record-content problems
+### Suggesting a directory correction
 
-Some exchanges complete at the protocol level - the connection, authentication,
-and FHIR processing all work - but the records that come back are wrong. Use
-stage `record-content` for those, with one of these codes:
+Use the [proposed correction fields](README.md#directory-corrections) to
+suggest the actual endpoint address for an existing listing or to identify
+a missing entity. For a missing entity with a known endpoint, supply its
+`missingEntity.name` and either `endpointReference` or
+`proposedEndpointAddress`. Keep the entity's public webpage in
+`missingEntity.url` and its parent in `missingEntity.parentReference`.
 
-| Code | When to use it |
-| --- | --- |
-| `records-retired` | The patient is known to have data at the site, the site reports that it has no data for that patient, and the cause is known to be a data archival problem (records aged out of the live system, moved to cold storage, or lost in a system migration) rather than a matching or authorization failure |
-| `record-conflation` | Records are returned for the patient, but they appear to belong to someone else: either another real patient, or a test/synthetic/demonstration patient left in the production dataset |
+See the examples for a [corrected endpoint](CompleteExamples.md#correcting-a-listed-endpoint-address),
+a [missing Direct address](CompleteExamples.md#direct-address-missing-from-a-listed-practice),
+and an [unlisted clinic](CompleteExamples.md#known-endpoint-for-an-unlisted-clinic).
 
-Guidance for `records-retired`:
+## NPD endpoint connection issue vocabulary
 
-- Only report this when the archival cause is actually known, for example the
-  counterparty said so, or their documentation describes a retention window that
-  covers the missing period. If you only know that expected data is missing and
-  you do not know why, use `fhir-processing` / `unexpected-response` instead.
-- An empty but technically valid response still counts. The exchange `outcome`
-  will usually be `"partial-success"`, with `severity` of `"warning"` or
-  `"error"` depending on whether the missing records blocked the use case.
+Every reportable problem is cataloged in
+[`npd_endpoint_connection_issue_vocabulary.json`](npd_endpoint_connection_issue_vocabulary.json), a machine-readable reference
+you can load directly to drive a picker, a validator, or your own
+documentation. Each entry carries the `stage` and `code` to send, when to use
+it, what *not* to use it for, and the `severity` and `outcome` typically
+reported alongside it.
 
-Guidance for `record-conflation`:
+| Stage | Codes | What it covers |
+| --- | --- | --- |
+| `directory-discovery` | `organization-not-found`, `endpoint-missing`, `directory-data-mismatch`, `endpoint_exists_but_entity_not_listed_in_directory` | Locating the counterparty or its endpoint in the NPD |
+| `documentation` | `documentation-missing`, `documentation-unreachable`, `documentation-inaccurate` | The documentation needed to use the endpoint |
+| `connection` | `dns-failure`, `tls-failure`, `connection-refused`, `timeout` | Transport-level failures reaching the endpoint |
+| `authentication` | `credentials-rejected`, `token-endpoint-unreachable` | Establishing who the caller is |
+| `authorization` | `insufficient-scope`, `organization-not-authorized`, `identity-unverifiable` | Caller identified, but the request was not permitted |
+| `fhir-processing` | `unsupported-operation`, `unsupported-fhir-version`, `invalid-resource`, `unexpected-response` | Request or response could not be processed as expected |
+| [`direct-protocol`](npd_endpoint_connection_issue_vocabulary.md#direct-protocol) | `structured-data-exchange-needed-only-document-provided`, `direct_message_sent_but_not_accessible_to_physician`, `direct_address_exists_but_not_listed_in_directory` | Missing Direct address, missing structured data, or physician access problems |
+| `record-content` | `records-retired`, `record-conflation` | Exchange worked, but the records returned are wrong |
+| `service-operation` | `rate-limited`, `service-unavailable` | Reachable service that is not serving normally |
+| `other` | `other` | Anything the vocabulary does not yet cover |
 
-- Case A, another patient's data: the returned records are internally consistent
-  but do not match the patient you requested, suggesting a patient-matching or
-  record-merge defect on the responder's side. This is a safety-relevant finding;
-  use `severity: "error"`.
-- Case B, test or fake patient data: the returned records look synthetic, for
-  example well-known test fixtures or obvious placeholder content, indicating
-  non-production data in a production response.
-- Say which case applies in `description`, and whether you were able to detect
-  the conflation before or only after the data was used.
+Pick the most specific code that matches what you actually observed. Use `other`
+only when nothing fits, and explain in `description`. Reporting a problem does
+not assign fault; a responder may correctly reject an unauthorized request.
 
-The no-PII/PHI limit still applies in full. Describe the *shape* of the problem,
-not the data: say "returned records are for a different patient than the one
-requested" or "returned bundle contains well-known synthetic test-patient data",
-never names, identifiers, dates of birth, record numbers, or clinical content
-from either the correct or the incorrect patient.
+To look up a single code:
 
-```javascript
-{
-  "stage": "record-content",
-  "code": "record-conflation",
-  "severity": "error",
-  "description": "Returned records are for a different patient than the one requested; detected during reconciliation before use."
-}
+```sh
+jq '.stages[].problems[] | select(.code == "record-conflation")' npd_endpoint_connection_issue_vocabulary.json
 ```
+
+### Direct protocol
+
+A Direct message can arrive successfully and still leave the recipient unable
+to import the requested data. For example, a scanned PDF may be readable
+while the required clinical fields are missing. See the
+[structured data and document exchange guidance](npd_endpoint_connection_issue_vocabulary.md#direct-protocol)
+and the [complete Direct report](CompleteExamples.md#direct-message-with-only-a-scanned-pdf).
+
+If the sender sees a successful send but the physician cannot see the new
+data in the receiving EHR, use
+[`direct_message_sent_but_not_accessible_to_physician`](npd_endpoint_connection_issue_vocabulary.md#physician-cannot-access-the-direct-message-in-the-ehr).
+The physician may need help finding incoming messages, or the EHR may route
+them to a different inbox. Report the access problem without assuming its cause.
+
+### Record-content problems
+
+These are worth calling out because the exchange *succeeds* technically - the
+connection, authentication, and FHIR processing all work - and only the content
+is wrong:
+
+- **`records-retired`** - the patient is known to have data at the site, the
+  site reports it has none, and the cause is known to be a data archive problem
+  (aged out, moved to cold storage, lost in a migration). If expected data is
+  missing and you do not know why, use `unexpected-response` instead.
+- **`record-conflation`** - records come back, but they appear to belong to
+  someone else: **case A**, another patient, which is a safety-relevant
+  patient-matching or record-merge defect; or **case B**, a test, synthetic, or
+  demonstration patient left in production data. Say which case applies in
+  `description`.
+
+The no-PII/PHI limit applies in full here. Describe the *shape* of the problem,
+not the data: "returned records are for a different patient than the one
+requested", never names, identifiers, dates of birth, record numbers, or
+clinical content from either patient. See the
+[record content guidance](npd_endpoint_connection_issue_vocabulary.md#record-content)
+for examples of both issue codes.
 
 ## Limits
 

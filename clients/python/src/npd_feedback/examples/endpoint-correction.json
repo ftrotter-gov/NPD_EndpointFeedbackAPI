@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "98a9aad6-3d2b-44c8-a5fc-48657c42b0d3",
+  "reporterRole": "requester",
+  "counterpartyReference": "Organization/example-payer",
+  "endpointReference": "Endpoint/old-payer-api",
+  "proposedEndpointAddress": "https://api.example.org/fhir",
+  "interaction": {
+    "startedAt": "2026-12-22T14:00:00Z",
+    "endedAt": "2026-12-22T14:00:04Z"
+  },
+  "outcome": "partial-success",
+  "issues": [
+    {
+      "stage": "directory-discovery",
+      "code": "directory-data-mismatch",
+      "severity": "warning",
+      "description": "The listed address is out of date. The payer publishes the working service URL."
+    }
+  ]
+}

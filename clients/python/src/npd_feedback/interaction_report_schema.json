@@ -12,6 +12,24 @@
     "counterpartyReference": { "type": "string" },
     "counterpartyFpi": { "type": "string" },
     "endpointReference": { "type": "string" },
+    "proposedEndpointAddress": {
+      "description": "Suggested public service URL or bare Direct address for review.",
+      "anyOf": [{"$ref": "#/definitions/webUrl"}, {"$ref": "#/definitions/directAddress"}]
+    },
+    "missingEntity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Public name of the missing entity or sub-entity in plain text."
+        },
+        "url": {"$ref": "#/definitions/webUrl"},
+        "parentReference": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*/[A-Za-z0-9.-]+$"}
+      }
+    },
     "interaction": {
       "type": "object",
       "additionalProperties": false,
@@ -43,13 +61,61 @@
       }
     }
   },
+  "definitions": {
+    "webUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*(?::[0-9]{1,5})?(?:/[^\\s?#\\\\]*)?$"
+    },
+    "directAddress": {
+      "type": "string",
+      "pattern": "^[^\\s@:/?#<>\\\\,;]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)+$"
+    },
+    "endpointReference": {"type": "string", "pattern": "^Endpoint/[A-Za-z0-9.-]+$"}
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "issues": {
+            "contains": {
+              "type": "object",
+              "required": ["code"],
+              "properties": {"code": {"const": "endpoint_exists_but_entity_not_listed_in_directory"}}
+            }
+          }
+        }
+      },
+      "then": {
+        "required": ["missingEntity"],
+        "anyOf": [{"required": ["proposedEndpointAddress"]}, {"required": ["endpointReference"]}],
+        "properties": {"endpointReference": {"$ref": "#/definitions/endpointReference"}}
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "issues": {
+            "contains": {
+              "type": "object",
+              "required": ["code"],
+              "properties": {"code": {"const": "direct_address_exists_but_not_listed_in_directory"}}
+            }
+          }
+        }
+      },
+      "then": {"properties": {"proposedEndpointAddress": {"$ref": "#/definitions/directAddress"}}}
+    }
+  ],
   "x-stageCodes": {
-    "directory-discovery": ["organization-not-found", "endpoint-missing", "directory-data-mismatch"],
+    "directory-discovery": ["organization-not-found", "endpoint-missing", "directory-data-mismatch", "endpoint_exists_but_entity_not_listed_in_directory"],
     "documentation": ["documentation-missing", "documentation-unreachable", "documentation-inaccurate"],
     "connection": ["dns-failure", "tls-failure", "connection-refused", "timeout"],
     "authentication": ["credentials-rejected", "token-endpoint-unreachable"],
     "authorization": ["insufficient-scope", "organization-not-authorized", "identity-unverifiable"],
     "fhir-processing": ["unsupported-operation", "unsupported-fhir-version", "invalid-resource", "unexpected-response"],
+    "direct-protocol": ["structured-data-exchange-needed-only-document-provided", "direct_message_sent_but_not_accessible_to_physician", "direct_address_exists_but_not_listed_in_directory"],
+    "record-content": ["records-retired", "record-conflation"],
     "service-operation": ["rate-limited", "service-unavailable"],
     "other": ["other"]
   },

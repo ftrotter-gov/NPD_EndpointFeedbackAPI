@@ -1,10 +1,9 @@
 # npd-feedback
 
-A small command-line client for the **NPD Endpoint Feedback API** —
-"how did it go" reporting for FHIR exchanges with endpoints listed in the
-National Provider Directory. Either side of an exchange can submit a short,
-structured report; over time the reports show which directory endpoints are
-genuinely usable.
+Use the **NPD Endpoint Feedback API** command-line client to report how a FHIR
+or [Direct exchange](../../npd_endpoint_connection_issue_vocabulary.md#direct-protocol)
+went with an endpoint listed in the National Provider Directory. Either
+participant can submit a report.
 
 - Live API: `https://directory.cms.gov/api/v1/interaction-reports`
 - Contract: `GET` that URL (no key needed) for the self-documenting usage doc.
@@ -81,6 +80,7 @@ npd-feedback submit --file report.json
 # 6. Print a bundled example to start from (or list them)
 npd-feedback example                 # list
 npd-feedback example failure > r.json
+npd-feedback example direct-protocol > direct.json
 
 # 7. Validate a payload locally, before sending (no network, no key)
 npd-feedback validate r.json
@@ -99,6 +99,29 @@ Point it at another environment with `--base` or `NPD_FEEDBACK_BASE_URL`
 `--counterparty-fpi <uuid>`, `--endpoint Endpoint/<id>`, `--fhir-version`,
 `--operation`, `--resource-type`, `--http-method`, and `--issue` (repeatable,
 `stage:code:severity[:description]`).
+
+### Suggesting directory corrections
+
+Both versions of the client support the [proposed correction fields](../../README.md#directory-corrections).
+Check server support before submitting. To review the examples offline, run
+
+```sh
+npd-feedback example endpoint-correction
+npd-feedback example unlisted-direct-address
+npd-feedback example missing-entity
+```
+
+| Flag | Report field |
+| --- | --- |
+| `--endpoint` | `endpointReference` for an existing NPD record |
+| `--proposed-endpoint-address` | `proposedEndpointAddress` for a public service URL or bare Direct address |
+| `--missing-entity-name` | `missingEntity.name` in plain text |
+| `--missing-entity-url` | `missingEntity.url` for a public page about the entity |
+| `--parent-reference` | `missingEntity.parentReference` for a known NPD parent |
+
+For a known endpoint serving a missing entity, pass the name and at least
+one of `--endpoint` and `--proposed-endpoint-address`. The public page and
+parent are optional.
 
 ## What gets reported
 

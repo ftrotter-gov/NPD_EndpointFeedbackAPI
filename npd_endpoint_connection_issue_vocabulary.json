@@ -1,0 +1,407 @@
+{
+  "title": "NPD Endpoint Connection Issue Vocabulary",
+  "description": "Use this catalog to choose a stage and code for each problem in the issues array of an NPD Endpoint Feedback API report. Each entry explains when the code applies, when to choose a different code, and which severity and outcome reporters typically use.",
+  "documentVersion": "0.2",
+  "schemaVersion": "1.0",
+  "sources": [
+    "ClientImplementation.md",
+    "README.md#proposed-issue-vocabulary"
+  ],
+  "usage": {
+    "issueShape": {
+      "stage": "Required. The stage value from the entry below.",
+      "code": "Required. The code value from the entry below.",
+      "severity": "Required. One of error, warning, information.",
+      "description": "Optional short explanation; required when code is \"other\"."
+    },
+    "severityMeaning": {
+      "error": "Blocked all or part of the exchange.",
+      "warning": "A problem that did not block completion.",
+      "information": "Context without an asserted impairment."
+    },
+    "rules": [
+      "Each issue must use a stage and code that appear together in this catalog.",
+      "The code \"other\" is allowed with any stage when no specific code fits.",
+      "Use stage \"other\" when the stage itself is not covered by this catalog.",
+      "When code is \"other\", description is required and must explain the issue.",
+      "Choose the most specific supported observation; do not guess at causes you did not observe.",
+      "Report what was observed. A reported problem does not establish fault: a responder may correctly reject an unauthorized request.",
+      "description must never contain PII, PHI, clinical payloads, credentials, raw request or response bodies, or sensitive URLs.",
+      "description is capped at 1000 characters, and a report carries at most 50 issues."
+    ]
+  },
+  "stages": [
+    {
+      "stage": "directory-discovery",
+      "summary": "Problems locating the counterparty or its endpoint in the NPD before any contact is attempted.",
+      "problems": [
+        {
+          "code": "organization-not-found",
+          "title": "Organization not found in the directory",
+          "whenToUse": "A search of the NPD did not return the organization you needed to reach.",
+          "notFor": "If you know an endpoint for the missing entity, use endpoint_exists_but_entity_not_listed_in_directory. For an incorrect existing record, use directory-data-mismatch.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure",
+          "notes": "Send counterpartyFpi when the counterparty is a payer and its FPI is known. The FPI stays resolvable even when the NPD record is the subject of the complaint."
+        },
+        {
+          "code": "endpoint-missing",
+          "title": "No endpoint record for the organization",
+          "whenToUse": "The organization was found in the directory, but it has no Endpoint record for the service you needed.",
+          "notFor": "If there is evidence of a Direct address missing from the listing, use direct_address_exists_but_not_listed_in_directory. For an unreachable listed endpoint, use the connection stage.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure"
+        },
+        {
+          "code": "directory-data-mismatch",
+          "title": "Directory data disagrees with reality",
+          "whenToUse": "The directory record was found but its contents are wrong, stale, or contradict what the counterparty actually serves, such as a superseded URL or an incorrect organization detail.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure",
+          "notes": "For a wrong address, identify the listed record with endpointReference and give the proposed replacement in proposedEndpointAddress. Include counterpartyFpi when known for a payer."
+        },
+        {
+          "code": "endpoint_exists_but_entity_not_listed_in_directory",
+          "title": "Known endpoint for an entity missing from the directory",
+          "whenToUse": "You know which provider, payer, organization, or sub-entity an endpoint serves, but you cannot find that entity in NPD. A clinic can be missing even when its parent health system is listed.",
+          "notFor": "Use organization-not-found if you cannot find the entity and have no known endpoint for it. If the entity is listed and only the service is missing, use endpoint-missing or direct_address_exists_but_not_listed_in_directory.",
+          "typicalSeverity": "warning",
+          "typicalOutcome": "partial-success",
+          "guidance": [
+            "Identify the service with endpointReference for a known NPD Endpoint record or proposedEndpointAddress for the actual service address.",
+            "Give the missing entity’s public name in missingEntity.name. Use missingEntity.url for a public page identifying the entity when available.",
+            "If a parent is listed, put its NPD reference in missingEntity.parentReference. Omit counterpartyReference when the counterparty itself is missing.",
+            "Use error if the missing listing blocked the exchange."
+          ],
+          "example": {
+            "stage": "directory-discovery",
+            "code": "endpoint_exists_but_entity_not_listed_in_directory",
+            "severity": "warning",
+            "description": "The endpoint serves the East Clinic. NPD lists its parent health system but has no entry for the clinic."
+          }
+        }
+      ]
+    },
+    {
+      "stage": "documentation",
+      "summary": "Problems with the documentation needed to use the endpoint. Use description to say whether the problem affected API documentation, authentication instructions, or documentation-discovery instructions.",
+      "problems": [
+        {
+          "code": "documentation-missing",
+          "title": "Documentation could not be located",
+          "whenToUse": "The documentation you needed does not appear to exist or cannot be found at all.",
+          "notFor": "Documentation whose address is known but cannot be fetched; use documentation-unreachable.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure"
+        },
+        {
+          "code": "documentation-unreachable",
+          "title": "Known documentation address could not be accessed",
+          "whenToUse": "You know where the documentation is published, but that address could not be accessed.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure"
+        },
+        {
+          "code": "documentation-inaccurate",
+          "title": "Documentation does not match actual behavior",
+          "whenToUse": "Documentation was found and readable, but what it describes does not match how the endpoint actually behaves.",
+          "typicalSeverity": "warning",
+          "typicalOutcome": "partial-success"
+        }
+      ]
+    },
+    {
+      "stage": "connection",
+      "summary": "Transport-level failures reaching the endpoint, before any FHIR semantics apply.",
+      "problems": [
+        {
+          "code": "dns-failure",
+          "title": "Host name did not resolve",
+          "whenToUse": "DNS resolution for the endpoint host failed.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure"
+        },
+        {
+          "code": "tls-failure",
+          "title": "TLS negotiation failed",
+          "whenToUse": "The TLS handshake failed, for example an expired, untrusted, or mismatched certificate, or no mutually supported protocol or cipher.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure",
+          "notes": "Describe the class of failure; do not include certificate contents."
+        },
+        {
+          "code": "connection-refused",
+          "title": "Connection refused",
+          "whenToUse": "The host resolved but actively refused the connection.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure"
+        },
+        {
+          "code": "timeout",
+          "title": "Connection or response timed out",
+          "whenToUse": "The attempt timed out while connecting or while waiting for a response.",
+          "notFor": "A response that arrived but was throttled; use rate-limited.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure"
+        }
+      ]
+    },
+    {
+      "stage": "authentication",
+      "summary": "Failures establishing who the caller is.",
+      "problems": [
+        {
+          "code": "credentials-rejected",
+          "title": "Presented credentials were rejected",
+          "whenToUse": "The endpoint rejected the credentials presented, typically with a 401.",
+          "notFor": "A caller that authenticated successfully but lacked permission; use the authorization stage.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure",
+          "notes": "Never include the credential, token, or any part of it in description."
+        },
+        {
+          "code": "token-endpoint-unreachable",
+          "title": "Token endpoint could not be reached",
+          "whenToUse": "The authorization or token endpoint required to obtain a credential could not be contacted.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure"
+        }
+      ]
+    },
+    {
+      "stage": "authorization",
+      "summary": "The caller was identified, but the request was not permitted. A report here does not assert that the counterparty acted incorrectly; refusing an unauthorized request is correct behavior.",
+      "problems": [
+        {
+          "code": "insufficient-scope",
+          "title": "Granted scope did not cover the request",
+          "whenToUse": "Authentication succeeded but the granted scopes or permissions did not cover the attempted operation or resource.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure"
+        },
+        {
+          "code": "organization-not-authorized",
+          "title": "Requesting organization not authorized",
+          "whenToUse": "The counterparty declined to serve the requesting organization, for example because no trust relationship or agreement is in place.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure"
+        },
+        {
+          "code": "identity-unverifiable",
+          "title": "Counterparty identity could not be verified",
+          "whenToUse": "The identity asserted by the other side could not be verified to the reporter's satisfaction.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure",
+          "notes": "Commonly reported by a responder. counterpartyReference alone does not establish the authenticated identity of an incoming caller."
+        }
+      ]
+    },
+    {
+      "stage": "fhir-processing",
+      "summary": "The exchange reached FHIR semantics, but the request or response could not be processed as expected.",
+      "problems": [
+        {
+          "code": "unsupported-operation",
+          "title": "Operation not supported",
+          "whenToUse": "The endpoint does not support the FHIR interaction or operation that was attempted.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure"
+        },
+        {
+          "code": "unsupported-fhir-version",
+          "title": "FHIR version not supported",
+          "whenToUse": "The FHIR release used or required by one side is not supported by the other.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure",
+          "notes": "Record the version attempted in interaction.fhirVersion when known."
+        },
+        {
+          "code": "invalid-resource",
+          "title": "Resource failed validation",
+          "whenToUse": "A resource sent or received did not validate: malformed, schema-invalid, or missing required elements.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure",
+          "notes": "Describe the defect; do not paste the resource."
+        },
+        {
+          "code": "unexpected-response",
+          "title": "Response was well-formed but not what the exchange required",
+          "whenToUse": "A response arrived and parsed, but did not contain what the exchange required, and the cause is not known to fall under a more specific code. This is the correct code for expected data that is simply missing for an unknown reason.",
+          "notFor": "Missing data whose cause is known to be archival, which is records-retired; or returned data belonging to the wrong patient, which is record-conflation.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "partial-success"
+        }
+      ]
+    },
+    {
+      "stage": "direct-protocol",
+      "summary": "Problems observed during an exchange over Direct Secure Messaging. For errors processing a FHIR request or response, use the fhir-processing stage.",
+      "problems": [
+        {
+          "code": "structured-data-exchange-needed-only-document-provided",
+          "title": "Structured data was needed but only a document was provided",
+          "whenToUse": "The recipient needed structured clinical data, but the Direct message contained only unstructured documents. Omit this issue if a document met the request or the sender also supplied the required structured data.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure",
+          "notes": "Check whether the receiving system can extract and validate the required clinical values from defined fields or entries. A searchable PDF may still require someone to read and retype the values. File metadata alone does not make the clinical content structured.",
+          "guidanceSections": [
+            {
+              "title": "Structured data exchange",
+              "items": [
+                "HL7 FHIR resources or Bundles conforming to the applicable profile",
+                "CDA or C-CDA documents with structured clinical entries",
+                "HL7 v2 messages with clinical data in defined fields",
+                "Data files conforming to an agreed schema",
+                "PDFs with embedded structured clinical data that the receiving system extracts and validates"
+              ]
+            },
+            {
+              "title": "Document exchange only",
+              "items": [
+                "Scanned PDFs and page images",
+                "PDFs without metadata or embedded structured clinical data",
+                "Searchable, OCR’d, text-based, or tagged PDFs without structured clinical data",
+                "Fax and eFax delivered as page images or PDFs",
+                "Word documents, rich-text files, HTML reports, and free-text messages",
+                "Spreadsheets without an agreed data schema",
+                "Standards-based wrappers or packages containing only unstructured clinical documents"
+              ]
+            }
+          ],
+          "example": {
+            "stage": "direct-protocol",
+            "code": "structured-data-exchange-needed-only-document-provided",
+            "severity": "error",
+            "description": "We requested structured clinical entries for import. The Direct message contained only a scanned PDF, so the import could not proceed."
+          }
+        },
+        {
+          "code": "direct_message_sent_but_not_accessible_to_physician",
+          "title": "Physician cannot access the Direct message in the EHR",
+          "whenToUse": "The sending system indicates that the Direct message was sent successfully, but the receiving EHR does not show the new data to the intended physician. A sent status alone cannot confirm delivery or physician access.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure",
+          "notes": "The physician may need training on where to find incoming Direct messages. An EHR configuration issue could also route the message to an unexpected inbox or restrict access. Describe what the sender and physician observed and leave the cause open unless it has been verified.",
+          "example": {
+            "stage": "direct-protocol",
+            "code": "direct_message_sent_but_not_accessible_to_physician",
+            "severity": "error",
+            "description": "The sending system showed the Direct message as sent. The physician checked the EHR inbox and chart but could not find the new data."
+          }
+        },
+        {
+          "code": "direct_address_exists_but_not_listed_in_directory",
+          "title": "A known Direct address is missing from the directory",
+          "whenToUse": "The entity appears to have a Direct address, but the NPD listing does not include it. For example, the practice publishes a Direct address on its website and the directory lists only its FHIR endpoint.",
+          "notFor": "If the listing contains an incorrect address, use directory-data-mismatch. If you have no evidence that a Direct address exists, use endpoint-missing.",
+          "typicalSeverity": "warning",
+          "typicalOutcome": "partial-success",
+          "guidance": [
+            "Identify the listed entity with counterpartyReference or, for a payer, counterpartyFpi when known.",
+            "If you know the public Direct address, put the bare address in proposedEndpointAddress. Omit it if you only know that an address exists. Do not invent an endpointReference.",
+            "Use error if the missing address blocked the exchange."
+          ],
+          "example": {
+            "stage": "direct-protocol",
+            "code": "direct_address_exists_but_not_listed_in_directory",
+            "severity": "warning",
+            "description": "The practice publishes a Direct address on its website, but its NPD listing omits it."
+          }
+        }
+      ]
+    },
+    {
+      "stage": "record-content",
+      "summary": "The exchange completed at the protocol level - connection, authentication, and FHIR processing all worked - but the records that came back are wrong. These are content-correctness problems, not transport problems.",
+      "problems": [
+        {
+          "code": "records-retired",
+          "title": "Records exist but were archived away",
+          "whenToUse": "The patient is known to have data at the site, the site reports that it has no data for that patient, and the cause is known to be a data archival problem: records aged out of the live system, were moved to cold storage, or were lost in a system migration.",
+          "notFor": "Missing data with an unknown cause, which is unexpected-response; a patient-matching failure; or a refusal to release data, which belongs to the authorization stage.",
+          "typicalSeverity": "warning",
+          "typicalOutcome": "partial-success",
+          "guidance": [
+            "Only report this when the archival cause is actually known, for example the counterparty said so, or its documentation describes a retention window covering the missing period.",
+            "An empty but technically valid response still counts.",
+            "Use severity error rather than warning when the missing records blocked the use case."
+          ],
+          "example": {
+            "stage": "record-content",
+            "code": "records-retired",
+            "severity": "warning",
+            "description": "Site confirmed the requested period predates its retention window and those records were moved to an offline archive."
+          }
+        },
+        {
+          "code": "record-conflation",
+          "title": "Returned records appear to belong to someone else",
+          "whenToUse": "Records were returned for the patient, but they appear to belong to a different subject: either another real patient, or a test, synthetic, or demonstration patient left in the production dataset.",
+          "notFor": "A response that returned no records at all; see records-retired or unexpected-response.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "partial-success",
+          "cases": [
+            {
+              "case": "A",
+              "label": "another patient's data",
+              "detail": "The returned records are internally consistent but do not match the patient requested, suggesting a patient-matching or record-merge defect on the responder's side. Safety-relevant; use severity error."
+            },
+            {
+              "case": "B",
+              "label": "test or fake patient data",
+              "detail": "The returned records look synthetic, for example well-known test fixtures or obvious placeholder content, indicating non-production data in a production response."
+            }
+          ],
+          "guidance": [
+            "Say which case applies in description.",
+            "Say whether the conflation was detected before or only after the data was used.",
+            "Describe the shape of the problem, not the data. The no-PII/PHI rule covers both the correct patient and the incorrectly returned one: no names, identifiers, dates of birth, record numbers, or clinical content."
+          ],
+          "example": {
+            "stage": "record-content",
+            "code": "record-conflation",
+            "severity": "error",
+            "description": "Returned records are for a different patient than the one requested; detected during reconciliation before use."
+          }
+        }
+      ]
+    },
+    {
+      "stage": "service-operation",
+      "summary": "The service was reachable and understood the request, but operational conditions prevented normal service.",
+      "problems": [
+        {
+          "code": "rate-limited",
+          "title": "Counterparty throttled the reporter",
+          "whenToUse": "The counterparty throttled or rate-limited the reported exchange, typically with a 429.",
+          "notFor": "Throttling of this reporting API itself, which is a separate concern handled by the 429 submission error.",
+          "typicalSeverity": "warning",
+          "typicalOutcome": "partial-success"
+        },
+        {
+          "code": "service-unavailable",
+          "title": "Service was reachable but not serving",
+          "whenToUse": "The service responded as unavailable, for example a maintenance window or a 503.",
+          "notFor": "A host that could not be contacted at all; use the connection stage.",
+          "typicalSeverity": "error",
+          "typicalOutcome": "failure"
+        }
+      ]
+    },
+    {
+      "stage": "other",
+      "summary": "Escape hatch for problems the vocabulary does not yet cover.",
+      "problems": [
+        {
+          "code": "other",
+          "title": "Problem not covered by any listed code",
+          "whenToUse": "No listed code fits the problem you observed. The code \"other\" may be paired with any stage; use stage \"other\" as well when the stage itself is not covered.",
+          "descriptionRequired": true,
+          "typicalSeverity": "error",
+          "typicalOutcome": "unknown",
+          "notes": "description is required for this code and should describe the observed behavior, still without PII, PHI, secrets, or raw payloads."
+        }
+      ]
+    }
+  ]
+}

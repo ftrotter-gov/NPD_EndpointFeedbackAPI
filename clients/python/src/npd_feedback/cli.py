@@ -2,7 +2,7 @@
 
 Zero dependencies (Python standard library only). Submit interaction reports,
 read receipts, print bundled examples, and validate a payload locally against
-the published schema.
+the proposed schema.
 
   npd-feedback usage                      # the self-documenting usage doc (no key)
   npd-feedback submit                     # POST a fresh success (auto id + timestamps)
@@ -29,6 +29,8 @@ from datetime import datetime, timedelta, timezone
 from importlib.resources import files
 import urllib.error
 import urllib.request
+
+from .directory import add_directory_arguments, add_directory_fields, validate_directory
 
 DEFAULT_BASE = "https://directory.cms.gov"
 API_PATH = "/api/v1/interaction-reports"
@@ -130,7 +132,7 @@ def show(status: int, text: str, headers=None, raw: bool = False) -> int:
 
 
 # --------------------------------------------------------------------------- #
-# local validation (mirrors the server; the schema is the single source)
+# local validation against the proposed report schema
 # --------------------------------------------------------------------------- #
 def _parse_time(value):
     if not (isinstance(value, str) and RFC_3339.match(value)):
@@ -148,7 +150,7 @@ def validate(body) -> list:
     props = schema["properties"]
     limits = schema["x-limits"]
     stage_codes = schema["x-stageCodes"]
-    errors = []
+    errors = validate_directory(body, schema)
 
     for key in schema["required"]:
         if key not in body:
@@ -239,6 +241,7 @@ def build_body(args) -> dict:
                          ("endpointReference", args.endpoint)):
         if value is not None:
             body[field] = value
+    add_directory_fields(body, args)
     if args.rating is not None:
         body["rating"] = args.rating
     for spec in args.issue or []:
@@ -355,6 +358,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--counterparty", help="counterpartyReference, e.g. Organization/<id>")
     sp.add_argument("--counterparty-fpi", help="counterpartyFpi (bare UUID, payer FPI)")
     sp.add_argument("--endpoint", help="endpointReference, e.g. Endpoint/<id>")
+    add_directory_arguments(sp)
     sp.add_argument("--fhir-version")
     sp.add_argument("--operation")
     sp.add_argument("--resource-type")

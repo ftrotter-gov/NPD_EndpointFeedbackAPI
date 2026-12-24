@@ -21,7 +21,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -29,6 +28,75 @@ import urllib.error
 import urllib.request
 
 __version__ = "0.1.0"
+
+# Directory suggestions shared by the packaged and standalone clients.
+
+import re
+
+
+def add_directory_arguments(parser):
+    parser.add_argument("--proposed-endpoint-address", help="Suggested service URL or bare Direct address")
+    parser.add_argument("--missing-entity-name", help="Public name of the missing entity or sub-entity")
+    parser.add_argument("--missing-entity-url", help="Public webpage identifying the missing entity")
+    parser.add_argument("--parent-reference", help="Known NPD parent, e.g. Organization/health-system")
+
+
+def add_directory_fields(body, args):
+    if args.proposed_endpoint_address is not None:
+        body["proposedEndpointAddress"] = args.proposed_endpoint_address
+    entity = {
+        "name": args.missing_entity_name,
+        "url": args.missing_entity_url,
+        "parentReference": args.parent_reference,
+    }
+    supplied = {key: value for key, value in entity.items() if value is not None}
+    if supplied:
+        body["missingEntity"] = supplied
+
+
+def validate_directory(body, schema):
+    errors = []
+    props = schema["properties"]
+    definitions = schema["definitions"]
+    issues = body.get("issues")
+    codes = [i.get("code") for i in issues if isinstance(i, dict)] if isinstance(issues, list) else []
+
+    def matches(value, rule):
+        return isinstance(value, str) and re.fullmatch(rule["pattern"], value) is not None
+
+    if "proposedEndpointAddress" in body:
+        address = body["proposedEndpointAddress"]
+        is_direct = matches(address, definitions["directAddress"])
+        if "direct_address_exists_but_not_listed_in_directory" in codes:
+            if not is_direct:
+                errors.append("$.proposedEndpointAddress: expected a bare Direct address for this issue")
+        elif not (is_direct or matches(address, definitions["webUrl"])):
+            errors.append("$.proposedEndpointAddress: expected a service URL or bare Direct address")
+
+    if "endpoint_exists_but_entity_not_listed_in_directory" in codes:
+        if "missingEntity" not in body:
+            errors.append("$.missingEntity: required for a known endpoint with an unlisted entity")
+        if "endpointReference" in body:
+            if not matches(body["endpointReference"], definitions["endpointReference"]):
+                errors.append("$.endpointReference: expected Endpoint/<id>")
+        elif "proposedEndpointAddress" not in body:
+            errors.append("Provide endpointReference or proposedEndpointAddress for the known endpoint")
+
+    if "missingEntity" in body:
+        entity = body["missingEntity"]
+        if not isinstance(entity, dict):
+            return errors + ["$.missingEntity: expected an object"]
+        fields = props["missingEntity"]["properties"]
+        if entity.keys() - fields.keys():
+            errors.append("$.missingEntity: unexpected field")
+        if not isinstance(entity.get("name"), str) or not entity["name"].strip():
+            errors.append("$.missingEntity.name: expected a nonblank public name")
+        if "url" in entity and not matches(entity["url"], definitions["webUrl"]):
+            errors.append("$.missingEntity.url: expected a public HTTP(S) URL without credentials, query or fragment")
+        if "parentReference" in entity and not matches(entity["parentReference"], fields["parentReference"]):
+            errors.append("$.missingEntity.parentReference: expected an NPD reference such as Organization/<id>")
+    return errors
+
 
 SCHEMA = json.loads(r"""
 {
@@ -45,6 +113,24 @@ SCHEMA = json.loads(r"""
     "counterpartyReference": { "type": "string" },
     "counterpartyFpi": { "type": "string" },
     "endpointReference": { "type": "string" },
+    "proposedEndpointAddress": {
+      "description": "Suggested public service URL or bare Direct address for review.",
+      "anyOf": [{"$ref": "#/definitions/webUrl"}, {"$ref": "#/definitions/directAddress"}]
+    },
+    "missingEntity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Public name of the missing entity or sub-entity in plain text."
+        },
+        "url": {"$ref": "#/definitions/webUrl"},
+        "parentReference": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*/[A-Za-z0-9.-]+$"}
+      }
+    },
     "interaction": {
       "type": "object",
       "additionalProperties": false,
@@ -76,13 +162,61 @@ SCHEMA = json.loads(r"""
       }
     }
   },
+  "definitions": {
+    "webUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*(?::[0-9]{1,5})?(?:/[^\\s?#\\\\]*)?$"
+    },
+    "directAddress": {
+      "type": "string",
+      "pattern": "^[^\\s@:/?#<>\\\\,;]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)+$"
+    },
+    "endpointReference": {"type": "string", "pattern": "^Endpoint/[A-Za-z0-9.-]+$"}
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "issues": {
+            "contains": {
+              "type": "object",
+              "required": ["code"],
+              "properties": {"code": {"const": "endpoint_exists_but_entity_not_listed_in_directory"}}
+            }
+          }
+        }
+      },
+      "then": {
+        "required": ["missingEntity"],
+        "anyOf": [{"required": ["proposedEndpointAddress"]}, {"required": ["endpointReference"]}],
+        "properties": {"endpointReference": {"$ref": "#/definitions/endpointReference"}}
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "issues": {
+            "contains": {
+              "type": "object",
+              "required": ["code"],
+              "properties": {"code": {"const": "direct_address_exists_but_not_listed_in_directory"}}
+            }
+          }
+        }
+      },
+      "then": {"properties": {"proposedEndpointAddress": {"$ref": "#/definitions/directAddress"}}}
+    }
+  ],
   "x-stageCodes": {
-    "directory-discovery": ["organization-not-found", "endpoint-missing", "directory-data-mismatch"],
+    "directory-discovery": ["organization-not-found", "endpoint-missing", "directory-data-mismatch", "endpoint_exists_but_entity_not_listed_in_directory"],
     "documentation": ["documentation-missing", "documentation-unreachable", "documentation-inaccurate"],
     "connection": ["dns-failure", "tls-failure", "connection-refused", "timeout"],
     "authentication": ["credentials-rejected", "token-endpoint-unreachable"],
     "authorization": ["insufficient-scope", "organization-not-authorized", "identity-unverifiable"],
     "fhir-processing": ["unsupported-operation", "unsupported-fhir-version", "invalid-resource", "unexpected-response"],
+    "direct-protocol": ["structured-data-exchange-needed-only-document-provided", "direct_message_sent_but_not_accessible_to_physician", "direct_address_exists_but_not_listed_in_directory"],
+    "record-content": ["records-retired", "record-conflation"],
     "service-operation": ["rate-limited", "service-unavailable"],
     "other": ["other"]
   },
@@ -130,6 +264,26 @@ EXAMPLES = json.loads(r"""
     "outcome": "success",
     "issues": []
   },
+  "direct-protocol": {
+    "schemaVersion": "1.0",
+    "reportId": "21f4be89-67a4-4b92-bd2c-99def3ac2c09",
+    "reporterRole": "requester",
+    "counterpartyReference": "Organization/org-b",
+    "endpointReference": "Endpoint/direct-b",
+    "interaction": {
+      "startedAt": "2026-12-09T17:00:00Z",
+      "endedAt": "2026-12-09T17:05:00Z"
+    },
+    "outcome": "failure",
+    "issues": [
+      {
+        "stage": "direct-protocol",
+        "code": "structured-data-exchange-needed-only-document-provided",
+        "severity": "error",
+        "description": "We requested structured clinical entries for import. The Direct message contained only a scanned PDF, so the import could not proceed."
+      }
+    ]
+  },
   "discovery-failure": {
     "schemaVersion": "1.0",
     "reportId": "55555555-5555-4555-8555-555555555555",
@@ -146,6 +300,27 @@ EXAMPLES = json.loads(r"""
         "code": "endpoint-missing",
         "severity": "error",
         "description": "The organization was located but no active endpoint record was published."
+      }
+    ]
+  },
+  "endpoint-correction": {
+    "schemaVersion": "1.0",
+    "reportId": "98a9aad6-3d2b-44c8-a5fc-48657c42b0d3",
+    "reporterRole": "requester",
+    "counterpartyReference": "Organization/example-payer",
+    "endpointReference": "Endpoint/old-payer-api",
+    "proposedEndpointAddress": "https://api.example.org/fhir",
+    "interaction": {
+      "startedAt": "2026-12-22T14:00:00Z",
+      "endedAt": "2026-12-22T14:00:04Z"
+    },
+    "outcome": "partial-success",
+    "issues": [
+      {
+        "stage": "directory-discovery",
+        "code": "directory-data-mismatch",
+        "severity": "warning",
+        "description": "The listed address is out of date. The payer publishes the working service URL."
       }
     ]
   },
@@ -204,6 +379,30 @@ EXAMPLES = json.loads(r"""
     },
     "outcome": "great",
     "issues": []
+  },
+  "missing-entity": {
+    "schemaVersion": "1.0",
+    "reportId": "68e16d26-38a2-4c12-afc4-97c2737fdb24",
+    "reporterRole": "requester",
+    "proposedEndpointAddress": "https://api.example.org/east/fhir",
+    "missingEntity": {
+      "name": "Example Health East Clinic",
+      "url": "https://www.example.org/locations/east",
+      "parentReference": "Organization/example-health"
+    },
+    "interaction": {
+      "startedAt": "2026-12-22T14:00:00Z",
+      "endedAt": "2026-12-22T14:00:04Z"
+    },
+    "outcome": "partial-success",
+    "issues": [
+      {
+        "stage": "directory-discovery",
+        "code": "endpoint_exists_but_entity_not_listed_in_directory",
+        "severity": "warning",
+        "description": "The endpoint serves the East Clinic. NPD lists its parent health system but has no entry for the clinic."
+      }
+    ]
   },
   "partial-success": {
     "schemaVersion": "1.0",
@@ -273,6 +472,26 @@ EXAMPLES = json.loads(r"""
     "outcome": "success",
     "rating": 5,
     "issues": []
+  },
+  "unlisted-direct-address": {
+    "schemaVersion": "1.0",
+    "reportId": "445d65d0-bd54-47bd-ba96-b55890a542c3",
+    "reporterRole": "requester",
+    "counterpartyReference": "Organization/example-practice",
+    "proposedEndpointAddress": "referrals@direct.example.org",
+    "interaction": {
+      "startedAt": "2026-12-22T14:00:00Z",
+      "endedAt": "2026-12-22T14:00:04Z"
+    },
+    "outcome": "partial-success",
+    "issues": [
+      {
+        "stage": "direct-protocol",
+        "code": "direct_address_exists_but_not_listed_in_directory",
+        "severity": "warning",
+        "description": "The practice publishes a Direct address on its website, but its NPD listing omits it."
+      }
+    ]
   }
 }
 """)
@@ -380,7 +599,7 @@ def validate(body):
     props = schema["properties"]
     limits = schema["x-limits"]
     stage_codes = schema["x-stageCodes"]
-    errors = []
+    errors = validate_directory(body, schema)
 
     for key in schema["required"]:
         if key not in body:
@@ -468,6 +687,7 @@ def build_body(args):
                          ("endpointReference", args.endpoint)):
         if value is not None:
             body[field] = value
+    add_directory_fields(body, args)
     if args.rating is not None:
         body["rating"] = args.rating
     for spec in args.issue or []:
@@ -579,6 +799,7 @@ def build_parser():
     sp.add_argument("--counterparty", help="counterpartyReference, e.g. Organization/<id>")
     sp.add_argument("--counterparty-fpi", help="counterpartyFpi (bare UUID, payer FPI)")
     sp.add_argument("--endpoint", help="endpointReference, e.g. Endpoint/<id>")
+    add_directory_arguments(sp)
     sp.add_argument("--fhir-version")
     sp.add_argument("--operation")
     sp.add_argument("--resource-type")

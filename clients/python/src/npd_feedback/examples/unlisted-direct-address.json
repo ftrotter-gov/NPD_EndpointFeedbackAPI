@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "445d65d0-bd54-47bd-ba96-b55890a542c3",
+  "reporterRole": "requester",
+  "counterpartyReference": "Organization/example-practice",
+  "proposedEndpointAddress": "referrals@direct.example.org",
+  "interaction": {
+    "startedAt": "2026-12-22T14:00:00Z",
+    "endedAt": "2026-12-22T14:00:04Z"
+  },
+  "outcome": "partial-success",
+  "issues": [
+    {
+      "stage": "direct-protocol",
+      "code": "direct_address_exists_but_not_listed_in_directory",
+      "severity": "warning",
+      "description": "The practice publishes a Direct address on its website, but its NPD listing omits it."
+    }
+  ]
+}

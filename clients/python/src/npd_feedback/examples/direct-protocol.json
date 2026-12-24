@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "21f4be89-67a4-4b92-bd2c-99def3ac2c09",
+  "reporterRole": "requester",
+  "counterpartyReference": "Organization/org-b",
+  "endpointReference": "Endpoint/direct-b",
+  "interaction": {
+    "startedAt": "2026-12-09T17:00:00Z",
+    "endedAt": "2026-12-09T17:05:00Z"
+  },
+  "outcome": "failure",
+  "issues": [
+    {
+      "stage": "direct-protocol",
+      "code": "structured-data-exchange-needed-only-document-provided",
+      "severity": "error",
+      "description": "We requested structured clinical entries for import. The Direct message contained only a scanned PDF, so the import could not proceed."
+    }
+  ]
+}

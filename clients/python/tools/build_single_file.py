@@ -2,7 +2,7 @@
 """Generate the standalone single-file client `npd_feedback.py` from the package.
 
 One source of truth: the schema and examples are read from src/npd_feedback/ and
-inlined (as JSON parsed at runtime), and the CLI logic below is emitted verbatim.
+inlined as JSON. The directory suggestion helpers come from directory.py.
 Re-run after changing the schema, the examples, or the CLI logic:
 
     python3 tools/build_single_file.py
@@ -16,6 +16,7 @@ PKG = ROOT / "src" / "npd_feedback"
 schema_text = (PKG / "interaction_report_schema.json").read_text().strip()
 examples = {p.stem: json.loads(p.read_text()) for p in sorted((PKG / "examples").glob("*.json"))}
 examples_text = json.dumps(examples, indent=2)
+directory_code = (PKG / "directory.py").read_text(encoding="utf-8")
 
 HEADER = '''#!/usr/bin/env python3
 """NPD Endpoint Feedback API - single-file client.
@@ -40,7 +41,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -154,7 +154,7 @@ def validate(body):
     props = schema["properties"]
     limits = schema["x-limits"]
     stage_codes = schema["x-stageCodes"]
-    errors = []
+    errors = validate_directory(body, schema)
 
     for key in schema["required"]:
         if key not in body:
@@ -242,6 +242,7 @@ def build_body(args):
                          ("endpointReference", args.endpoint)):
         if value is not None:
             body[field] = value
+    add_directory_fields(body, args)
     if args.rating is not None:
         body["rating"] = args.rating
     for spec in args.issue or []:
@@ -353,6 +354,7 @@ def build_parser():
     sp.add_argument("--counterparty", help="counterpartyReference, e.g. Organization/<id>")
     sp.add_argument("--counterparty-fpi", help="counterpartyFpi (bare UUID, payer FPI)")
     sp.add_argument("--endpoint", help="endpointReference, e.g. Endpoint/<id>")
+    add_directory_arguments(sp)
     sp.add_argument("--fhir-version")
     sp.add_argument("--operation")
     sp.add_argument("--resource-type")
@@ -388,6 +390,7 @@ if __name__ == "__main__":
 
 out = (
     HEADER
+    + "\n" + directory_code + "\n"
     + "\nSCHEMA = json.loads(r\"\"\"\n" + schema_text + "\n\"\"\")\n"
     + "\nEXAMPLES = json.loads(r\"\"\"\n" + examples_text + "\n\"\"\")\n"
     + CODE_BODY

@@ -8,12 +8,15 @@ failed at this step, the documentation was missing, the endpoint was
 unreachable. Over time those reports show which directory entries are accurate
 and which endpoints are genuinely usable.
 
-The rest of this document specifies the API: where to send a report, what fields
-it contains, the vocabulary for describing problems, and what the directory sends
-back.
+This README describes how to submit a report, retrieve a receipt, and handle
+errors.
 
-Implementers who want a condensed quick-start rather than the full contract
-should read the [Client Implementation Guide](ClientImplementation.md).
+- Get an API key and submit your first report with the
+  [Client Implementation Guide](ClientImplementation.md).
+- Choose a stage and code using the
+  [NPD Endpoint Connection Issue Vocabulary](npd_endpoint_connection_issue_vocabulary.md).
+- Compare requester and responder reports in the
+  [complete examples](CompleteExamples.md).
 
 Status: Initial design proposal, document version 0.2. The URL, fields, and
 NPD-specific code values below are proposed, not an existing NPD API contract.
@@ -36,8 +39,9 @@ The report separates the exchange outcome, observed problems, and an optional
 experience rating. A failed exchange does not establish fault: for example, a
 responder may correctly reject an unauthorized request.
 
-The diagram below shows where this report fits. Entity A first queries the NPD
-to discover entity B and its endpoint, then attempts the FHIR exchange directly
+Reports can cover both FHIR and [Direct exchanges](npd_endpoint_connection_issue_vocabulary.md#direct-protocol).
+The diagram illustrates a FHIR exchange. Entity A first queries the NPD to
+discover entity B and its endpoint, then attempts the exchange directly
 with B. Afterward each side independently reports what it observed. The query
 and the exchange are separate steps from the report, and the report is a third
 call that goes only to the NPD.
@@ -62,8 +66,8 @@ authorized to submit on its behalf. NPD derives the reporter identity from that
 credential; the request body cannot override it. The reporting API key is
 separate from credentials used in the exchange being reported.
 
-A minimal submission, using the comment-free body from
-[Complete examples](#complete-examples):
+Adapt one of the [complete examples](CompleteExamples.md), save the JSON as
+`report.json`, and submit it with the following command.
 
 ```bash
 curl --request POST \
@@ -73,13 +77,11 @@ curl --request POST \
   --data @report.json
 ```
 
-The annotated examples below use JavaScript code blocks so comments can document
-each field. Actual API bodies are JSON and must not contain comments. The
-[Complete examples](#complete-examples) section provides comment-free bodies
-that can be sent as-is. Required and optional labels describe the proposed
-contract.
-
 ## Request body
+
+The comments below explain the proposed fields. Submit JSON without comments.
+For each issue, choose a `stage` and `code` from the
+[issue vocabulary](npd_endpoint_connection_issue_vocabulary.md).
 
 ```javascript
 {
@@ -168,11 +170,10 @@ contract.
   "issues": [
     {
       // Required enum. Stage where the problem was observed.
-      // Allowed values are listed in the issue vocabulary below.
       "stage": "authentication",
 
-      // Required enum from the allowed NPD issue codes listed below.
-      // Choose the most specific supported observation; avoid guessing causes.
+      // Required enum. Choose the most specific code for this stage
+      // that describes what you observed.
       // Use "other" when no listed code fits and explain in description.
       "code": "credentials-rejected",
 
@@ -195,6 +196,48 @@ Fields marked optional should be omitted when unknown, rather than populated
 with invented values. For a responder report, use `reporterRole: "responder"`
 and identify A as the counterparty when known. NPD derives B's reporter identity
 from B's API key.
+
+### Directory corrections
+
+Put proposed corrections at the top level of the interaction report, alongside
+`endpointReference`. Group the missing entity’s fields in a `missingEntity` object.
+A report suggests a change for review. A receipt confirms storage only.
+Check that the receiving server supports these fields before submitting them.
+
+| Field | What to send |
+| --- | --- |
+| `endpointReference` | The existing NPD Endpoint record, such as `Endpoint/old-payer-api`. Omit it if the record is missing. |
+| `proposedEndpointAddress` | The public service URL or bare Direct address that the reporter believes is correct. You can include it with any report. |
+| `missingEntity.name` | The missing provider, payer, organization, or sub-entity's public name in plain text. Required whenever `missingEntity` is present. |
+| `missingEntity.url` | Optional public webpage identifying the missing entity, such as a clinic's location page. |
+| `missingEntity.parentReference` | Optional NPD reference to the listed parent, such as `Organization/example-health`. Omit it if unknown. |
+
+Choose the issue that describes the lookup.
+
+- **[Wrong address on an existing record](CompleteExamples.md#correcting-a-listed-endpoint-address)**
+
+  Use `directory-discovery` with `directory-data-mismatch`. Identify the
+  existing record with `endpointReference` and supply the corrected address
+  in `proposedEndpointAddress`.
+
+- **[Direct address missing from a listed entity](CompleteExamples.md#direct-address-missing-from-a-listed-practice)**
+
+  Use `direct-protocol` with `direct_address_exists_but_not_listed_in_directory`.
+  Include the bare Direct address if known. You can report the omission
+  even if you only know that an address exists.
+
+- **[Known endpoint for a missing entity](CompleteExamples.md#known-endpoint-for-an-unlisted-clinic)**
+
+  Use `directory-discovery` with `endpoint_exists_but_entity_not_listed_in_directory`.
+  Supply `missingEntity` and identify the service with `endpointReference`,
+  `proposedEndpointAddress`, or both. If the counterparty is missing, omit
+  `counterpartyReference`. Put any known parent in `missingEntity.parentReference`.
+
+Use a public HTTP or HTTPS URL without credentials, a query string, or a
+fragment. For Direct, use a bare address such as `referrals@direct.example.org`.
+Keep patient information, secrets, private contact details, and clinical
+request URLs out of these fields. The receipt summary omits suggested
+addresses and missing entity details.
 
 ### Identifying a payer counterparty
 
@@ -241,48 +284,13 @@ a trailing `Z`. Offsets other than `Z` are accepted and normalized to UTC.
 
 ## Proposed issue vocabulary
 
-These stage and code values are local to this proposed API. They are not
-presented as standard FHIR codes. Each issue must use an allowed stage and code
-from the table. Use the corresponding stage for each listed code. The code
-`other` is allowed with any stage when no specific code fits; use stage `other`
-when the stage itself is not covered. For code `other`, `description` is
-required to explain the issue.
+Use the [NPD Endpoint Connection Issue Vocabulary](npd_endpoint_connection_issue_vocabulary.md)
+to choose the `stage` and `code` for each issue. The reference explains when
+each code applies and gives typical severities and outcomes. These values are
+specific to the proposed NPD API.
 
-| Stage | Codes |
-| --- | --- |
-| `directory-discovery` | `organization-not-found`, `endpoint-missing`, `directory-data-mismatch` |
-| `documentation` | `documentation-missing`, `documentation-unreachable`, `documentation-inaccurate` |
-| `connection` | `dns-failure`, `tls-failure`, `connection-refused`, `timeout` |
-| `authentication` | `credentials-rejected`, `token-endpoint-unreachable` |
-| `authorization` | `insufficient-scope`, `organization-not-authorized`, `identity-unverifiable` |
-| `fhir-processing` | `unsupported-operation`, `unsupported-fhir-version`, `invalid-resource`, `unexpected-response` |
-| `record-content` | `records-retired`, `record-conflation` |
-| `service-operation` | `rate-limited`, `service-unavailable` |
-| `other` | `other` |
-
-Use `documentation-missing` when the needed documentation cannot be located and
-`documentation-unreachable` when its known address cannot be accessed. Use the
-description to identify whether the problem affected API documentation,
-authentication instructions, or documentation-discovery instructions.
-
-The `record-content` stage covers exchanges that succeed technically but return
-the wrong records. Use `records-retired` when the patient is known to have data
-at the site, the site reports that it has none, and the cause is known to be a
-data archival problem such as records aging out of the live system, moving to
-cold storage, or being lost in a system migration. It is not for an unexplained
-empty result; when the cause is unknown, use `unexpected-response` instead.
-
-Use `record-conflation` when records are returned for the patient but appear to
-belong to someone else, either another real patient or a test, synthetic, or
-demonstration patient present in production data. Identify which of those two
-cases applies in `description`. As with every issue, the description must not
-contain PII or PHI from either the requested patient or the incorrectly returned
-one; describe the problem, not the data.
-
-The `rate-limited` code describes the reported exchange, meaning the
-counterparty throttled the reporter. Throttling of this reporting API is a
-separate concern and is covered under
-[Submission errors](#submission-errors).
+If no specific code fits, use `other` with the observed stage and explain the
+problem in `description`. Use stage `other` only if no listed stage fits.
 
 ## Successful response
 
@@ -312,8 +320,8 @@ Location: https://<NPD host>/api/v1/interaction-reports/984fc279-674a-4f06-8a59-
   "reporterOrganizationReference": "Organization/org-a",
 
   // Summary of the accepted submission, not an aggregate rating or a
-  // summary of the counterparty's report. Optional submitted values are
-  // omitted here when absent from the request.
+  // summary of the counterparty's report. The summary excludes proposed
+  // corrections. Omit optional references and rating when absent.
   "summary": {
     "reporterRole": "requester",
     // Submitted single counterparty reference, when provided.
@@ -406,143 +414,6 @@ first two are rejected with `400`; oversize bodies are rejected with `413`.
 Error responses never echo submitted field values, because a rejected body may
 contain data that should not be reflected back in logs.
 
-## Complete examples
-
-These bodies contain no comments and can be sent as-is.
-
-### Requester reporting a failure
-
-Entity A could not authenticate to entity B. The counterparty is a payer, so the
-FPI is included alongside the directory reference.
-
-```json
-{
-  "schemaVersion": "1.0",
-  "reportId": "984fc279-674a-4f06-8a59-98135df762ca",
-  "reporterRole": "requester",
-  "counterpartyReference": "Organization/org-b",
-  "counterpartyFpi": "13e068e1-cd54-5baa-b7e3-79761afe7afc",
-  "endpointReference": "Endpoint/endpoint-b",
-  "interaction": {
-    "startedAt": "2026-10-29T14:00:00Z",
-    "endedAt": "2026-10-29T14:00:02Z",
-    "fhirVersion": "4.0.1",
-    "operation": "search-type",
-    "resourceType": "Organization",
-    "httpMethod": "GET",
-    "httpStatus": 401
-  },
-  "outcome": "failure",
-  "rating": 2,
-  "issues": [
-    {
-      "stage": "authentication",
-      "code": "credentials-rejected",
-      "severity": "error",
-      "description": "The endpoint rejected the presented credentials."
-    }
-  ]
-}
-```
-
-### Requester reporting a success
-
-Reports are not only for failures. A successful exchange uses
-`"outcome": "success"` and an empty `issues` array. `rating` remains optional.
-
-```json
-{
-  "schemaVersion": "1.0",
-  "reportId": "0f1f0e6c-2a44-4b63-9a7e-6f1a2c3d4e5f",
-  "reporterRole": "requester",
-  "counterpartyReference": "Organization/org-b",
-  "counterpartyFpi": "13e068e1-cd54-5baa-b7e3-79761afe7afc",
-  "endpointReference": "Endpoint/endpoint-b",
-  "interaction": {
-    "startedAt": "2026-10-29T15:10:00Z",
-    "endedAt": "2026-10-29T15:10:01Z",
-    "fhirVersion": "4.0.1",
-    "operation": "search-type",
-    "resourceType": "Organization",
-    "httpMethod": "GET",
-    "httpStatus": 200
-  },
-  "outcome": "success",
-  "rating": 5,
-  "issues": []
-}
-```
-
-### Responder reporting the same exchange
-
-Entity B describes the exchange from its own side. `reporterRole` is
-`"responder"`, the counterparty is now A, and B still references its own
-endpoint, because both sides reference the endpoint that was contacted. NPD
-derives B's reporter identity from B's API key, so B never names itself in the
-body. B observed a correct rejection, so it reports `"outcome": "success"` with
-an informational issue rather than an error.
-
-```json
-{
-  "schemaVersion": "1.0",
-  "reportId": "c3a7b1e2-5d48-4f90-8c21-7b6e9d0a4f33",
-  "reporterRole": "responder",
-  "counterpartyReference": "Organization/org-a",
-  "endpointReference": "Endpoint/endpoint-b",
-  "interaction": {
-    "startedAt": "2026-10-29T14:00:00Z",
-    "endedAt": "2026-10-29T14:00:02Z",
-    "fhirVersion": "4.0.1",
-    "operation": "search-type",
-    "resourceType": "Organization",
-    "httpMethod": "GET",
-    "httpStatus": 401
-  },
-  "outcome": "success",
-  "issues": [
-    {
-      "stage": "authentication",
-      "code": "credentials-rejected",
-      "severity": "information",
-      "description": "Presented credentials were not recognized, so the request was rejected as designed."
-    }
-  ]
-}
-```
-
-The two reports disagree about `outcome` for the same exchange. That is expected
-and is not a conflict: each side reports whether it achieved its own intent. NPD
-stores both without adjudicating between them.
-
-### Pre-request discovery failure
-
-No HTTP request was ever attempted, so `httpMethod` and `httpStatus` are
-omitted rather than zero-filled, as is `endpointReference`, because no endpoint
-record was found. The FPI still identifies which payer was sought even though
-the directory lookup failed.
-
-```json
-{
-  "schemaVersion": "1.0",
-  "reportId": "7b2d9c40-8e13-4a55-b6f7-1c2d3e4f5a6b",
-  "reporterRole": "requester",
-  "counterpartyFpi": "5e4c4d18-0725-58ce-9477-d8482ea11016",
-  "interaction": {
-    "startedAt": "2026-10-29T16:20:00Z",
-    "endedAt": "2026-10-29T16:20:00Z"
-  },
-  "outcome": "failure",
-  "issues": [
-    {
-      "stage": "directory-discovery",
-      "code": "endpoint-missing",
-      "severity": "error",
-      "description": "The organization was located but no active endpoint record was published."
-    }
-  ]
-}
-```
-
 ## Scope and data handling
 
 - Accept reports independently. No shared interaction identifier or coordination
@@ -581,9 +452,10 @@ the directory lookup failed.
 - [FHIR R4 OperationOutcome](https://hl7.org/fhir/R4/operationoutcome.html) and
   [FHIR R5 OperationOutcome](https://www.hl7.org/fhir/R5/operationoutcome.html):
   structured operation issues and the stated limitation that the resource is not
-  designed for persistence or workflow references. The examples here use
-  `fhirVersion` `4.0.1` because R4 is the common baseline in current US
-  exchange; the `fhirVersion` field accepts any release the reporter attempted.
+  designed for persistence or workflow references. The
+  [complete examples](CompleteExamples.md) use `fhirVersion` `4.0.1` because R4
+  is the common baseline in current US exchange. The `fhirVersion` field accepts
+  any release the reporter attempted.
 - [OpenTelemetry HTTP span conventions](https://opentelemetry.io/docs/specs/semconv/http/http-spans/):
   separation of HTTP response status from other observed failures. This proposal
   borrows that distinction without claiming to implement the OpenTelemetry

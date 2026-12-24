@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "68e16d26-38a2-4c12-afc4-97c2737fdb24",
+  "reporterRole": "requester",
+  "proposedEndpointAddress": "https://api.example.org/east/fhir",
+  "missingEntity": {
+    "name": "Example Health East Clinic",
+    "url": "https://www.example.org/locations/east",
+    "parentReference": "Organization/example-health"
+  },
+  "interaction": {
+    "startedAt": "2026-12-22T14:00:00Z",
+    "endedAt": "2026-12-22T14:00:04Z"
+  },
+  "outcome": "partial-success",
+  "issues": [
+    {
+      "stage": "directory-discovery",
+      "code": "endpoint_exists_but_entity_not_listed_in_directory",
+      "severity": "warning",
+      "description": "The endpoint serves the East Clinic. NPD lists its parent health system but has no entry for the clinic."
+    }
+  ]
+}
