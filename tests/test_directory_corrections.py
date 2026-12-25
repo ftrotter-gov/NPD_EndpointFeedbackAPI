@@ -103,3 +103,63 @@ class DirectoryCorrections(unittest.TestCase):
                 ]))
                 self.assertNotIn("missingEntity", simple)
                 self.assertNotIn("proposedEndpointAddress", simple)
+
+
+class DirectFeedback(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        catalog = json.loads((ROOT / "npd_endpoint_connection_issue_vocabulary.json").read_text(encoding="utf-8"))
+        direct = next(s for s in catalog["stages"] if s["stage"] == "direct-protocol")
+        cls.problems = direct["problems"]
+
+    def test_every_direct_example_and_perspective(self):
+        codes = set()
+        for problem in self.problems:
+            code = problem["code"]
+            with self.subTest(code=code):
+                self.assertNotIn(code, codes)
+                codes.add(code)
+                self.assertIn(problem["messagePerspectives"], (["sender"], ["recipient"], ["sender", "recipient"]))
+                issue = problem["example"]
+                self.assertEqual((issue["stage"], issue["code"]), ("direct-protocol", code))
+                self.assertEqual(issue["severity"], problem["typicalSeverity"])
+                body = report("direct-protocol")
+                body.update(issues=[issue], outcome=problem["typicalOutcome"])
+                for client in CLIENTS:
+                    self.assertEqual(client.validate(body), [])
+                    wrong = dict(body, issues=[dict(issue, stage="fhir-processing")])
+                    self.assertIn("not valid for its stage", " ".join(client.validate(wrong)))
+
+    def test_ai_specific_codes_and_general_accountability(self):
+        codes = {p["code"] for p in self.problems}
+        self.assertEqual({c for c in codes if c.startswith("AI_ERROR_")}, {
+            "AI_ERROR_automated_response_loop", "AI_ERROR_unable_to_reach_human",
+            "AI_ERROR_escalation_failed", "AI_ERROR_undisclosed_ai_involvement",
+        })
+        self.assertTrue({
+            "direct_no_accountable_human", "direct_lost_message", "direct_message_improperly_discarded",
+            "direct_delivery_unconfirmed", "direct_response_overdue", "direct_expected_response_not_received",
+            "direct_suspected_prioritization_failure", "direct_confirmed_prioritization_failure",
+            "structured-data-exchange-needed-only-document-provided", "direct_unusable_attachment",
+        }.issubset(codes))
+        self.assertFalse(any("unmonitored" in code for code in codes))
+
+    def test_direct_examples_in_both_clients(self):
+        for path in (CLIENT / "src/npd_feedback/examples").glob("direct-*.json"):
+            with self.subTest(example=path.name):
+                self.assertEqual(standalone.EXAMPLES[path.stem], json.loads(path.read_text(encoding="utf-8")))
+                for client in CLIENTS:
+                    self.assertEqual(client.validate(report(path.stem)), [])
+
+    def test_message_direction_is_independent_of_exchange_role(self):
+        for client in CLIENTS:
+            for role, code in (("requester", "direct_spam_received"), ("responder", "direct_spam_sent"),
+                               ("requester", "AI_ERROR_unable_to_reach_human")):
+                with self.subTest(client=client.__name__, role=role, code=code):
+                    args = client.build_parser().parse_args([
+                        "submit", "--role", role, "--issue", f"direct-protocol:{code}:warning",
+                    ])
+                    body = client.build_body(args)
+                    self.assertEqual(body["reporterRole"], role)
+                    self.assertEqual(body["issues"], [{"stage": "direct-protocol", "code": code, "severity": "warning"}])
+                    self.assertEqual(client.validate(body), [])

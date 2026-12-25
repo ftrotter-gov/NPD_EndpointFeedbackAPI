@@ -15,6 +15,8 @@ errors.
   [Client Implementation Guide](ClientImplementation.md).
 - Choose a stage and code using the
   [NPD Endpoint Connection Issue Vocabulary](npd_endpoint_connection_issue_vocabulary.md).
+- Review the [proposed Direct address model](DirectAddressModel.md) and
+  [Direct issues by sender and recipient](npd_endpoint_connection_issue_vocabulary.md#direct-protocol).
 - Compare requester and responder reports in the
   [complete examples](CompleteExamples.md).
 
@@ -288,6 +290,11 @@ Use the [NPD Endpoint Connection Issue Vocabulary](npd_endpoint_connection_issue
 to choose the `stage` and `code` for each issue. The reference explains when
 each code applies and gives typical severities and outcomes. These values are
 specific to the proposed NPD API.
+
+For Direct messages, select the issue from the perspective of the sender or
+recipient of that message. Keep `reporterRole` tied to the original exchange.
+For example, a requester can report a reply containing only a scanned document
+when structured data was required. See the [Direct examples](CompleteExamples.md#direct-message-feedback).
 
 If no specific code fits, use `other` with the observed stage and explain the
 problem in `description`. Use stage `other` only if no listed stage fits.

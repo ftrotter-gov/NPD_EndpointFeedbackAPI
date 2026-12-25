@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "62ea6c79-5523-49a0-925d-4e78bc952125",
+  "reporterRole": "responder",
+  "counterpartyReference": "Organization/referring-practice",
+  "endpointReference": "Endpoint/clinic-cardiology",
+  "interaction": {
+    "startedAt": "2026-12-23T14:00:00Z",
+    "endedAt": "2026-12-23T14:25:00Z"
+  },
+  "outcome": "partial-success",
+  "issues": [
+    {
+      "stage": "direct-protocol",
+      "code": "direct_required_copy_omitted",
+      "severity": "error",
+      "description": "We received the message and the sender confirmed that the required departmental copy was omitted."
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 
 import json
 import re
+from itertools import zip_longest
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().with_name("npd_endpoint_connection_issue_vocabulary.json")
@@ -11,8 +12,25 @@ OUTPUT = SOURCE.with_suffix(".md")
 
 def index_link(value, heading):
     """Link a wire value to its GitHub Markdown heading."""
+    return heading_link(f"`{value}`", heading)
+
+
+def heading_link(label, heading):
     anchor = re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-")
-    return f"[`{value}`](#{anchor})"
+    return f"[{label}](#{anchor})"
+
+
+def direct_index(problems):
+    """Show the two message perspectives independently of exchange roles."""
+    columns = {"sender": [], "recipient": []}
+    for problem in problems:
+        title = problem["title"]
+        for side in problem["messagePerspectives"]:
+            columns[side].append(heading_link(title, title))
+    rows = ["| Sender reports | Recipient reports |", "| --- | --- |"]
+    for sender, recipient in zip_longest(columns["sender"], columns["recipient"], fillvalue=""):
+        rows.append(f"| {sender} | {recipient} |")
+    return "\n".join(rows)
 
 
 def stage_title(stage):
@@ -64,7 +82,10 @@ def render(data):
     index = ["| Stage | Issue codes |", "| --- | --- |"]
     for stage in stages:
         name = index_link(stage["stage"], stage_title(stage))
-        codes = ", ".join(index_link(p["code"], p["title"]) for p in stage["problems"])
+        if stage["stage"] == "direct-protocol":
+            codes = heading_link("Browse Direct issues by sender and recipient", stage_title(stage))
+        else:
+            codes = ", ".join(index_link(p["code"], p["title"]) for p in stage["problems"])
         index.append(f"| {name} | {codes} |")
 
     blocks = [
@@ -84,6 +105,10 @@ def render(data):
     ]
     for stage in stages:
         blocks.extend([f"## {stage_title(stage)}", stage["summary"]])
+        if stage["stage"] == "direct-protocol":
+            blocks.append(direct_index(stage["problems"]))
+        if stage.get("guidance"):
+            blocks.append("\n".join(f"- {line}" for line in stage["guidance"]))
         blocks.extend(render_issue(stage["stage"], issue) for issue in stage["problems"])
         blocks.append("[Back to the issue index](#find-an-issue)")
 

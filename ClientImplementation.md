@@ -104,7 +104,7 @@ reported alongside it.
 | `authentication` | `credentials-rejected`, `token-endpoint-unreachable` | Establishing who the caller is |
 | `authorization` | `insufficient-scope`, `organization-not-authorized`, `identity-unverifiable` | Caller identified, but the request was not permitted |
 | `fhir-processing` | `unsupported-operation`, `unsupported-fhir-version`, `invalid-resource`, `unexpected-response` | Request or response could not be processed as expected |
-| [`direct-protocol`](npd_endpoint_connection_issue_vocabulary.md#direct-protocol) | `structured-data-exchange-needed-only-document-provided`, `direct_message_sent_but_not_accessible_to_physician`, `direct_address_exists_but_not_listed_in_directory` | Missing Direct address, missing structured data, or physician access problems |
+| `direct-protocol` | [Direct codes by sender and recipient](npd_endpoint_connection_issue_vocabulary.md#direct-protocol) | Addressing, delivery, review, response, AI involvement, accountability, access and content |
 | `record-content` | `records-retired`, `record-conflation` | Exchange worked, but the records returned are wrong |
 | `service-operation` | `rate-limited`, `service-unavailable` | Reachable service that is not serving normally |
 | `other` | `other` | Anything the vocabulary does not yet cover |
@@ -121,11 +121,37 @@ jq '.stages[].problems[] | select(.code == "record-conflation")' npd_endpoint_co
 
 ### Direct protocol
 
+Use the [Direct address model](DirectAddressModel.md) and the
+[sender and recipient index](npd_endpoint_connection_issue_vocabulary.md#direct-protocol).
+Each Direct entry in the catalog has a `messagePerspectives` list that a
+picker can use to show sender or recipient reports. Keep that metadata in the
+picker. The payload uses the same `reporterRole` as the rest of the exchange.
+A requester can receive a reply and a responder can send one.
+
+Choose the most specific observation for each distinct problem.
+
+- Report `direct_delivery_unconfirmed` for a missing transport notification.
+  If a reply was expected, use `direct_response_overdue` when a known deadline
+  passed or `direct_expected_response_not_received` when no deadline is known.
+  Omit both response codes when no answer was expected.
+- Keep suspected and confirmed prioritization failures separate. An unanswered
+  message alone cannot establish a missed priority, loss or improper disposal.
+- Preserve the exact case of `AI_ERROR_` codes. Use them only for the four
+  AI-specific issues. A team that cannot identify a responsible person can
+  be reported with `direct_no_accountable_human` regardless of its use of AI.
+- Use `direct_spam_sent` or `direct_spam_received` according to the direction
+  of the unsolicited commercial message. Keep the content out of the report.
+
+See [complete Direct examples](CompleteExamples.md#direct-message-feedback)
+for an overdue acknowledgment, a missing CC, a failed AI handoff and a
+misdirected message.
+
 A Direct message can arrive successfully and still leave the recipient unable
 to import the requested data. For example, a scanned PDF may be readable
 while the required clinical fields are missing. See the
 [structured data and document exchange guidance](npd_endpoint_connection_issue_vocabulary.md#direct-protocol)
 and the [complete Direct report](CompleteExamples.md#direct-message-with-only-a-scanned-pdf).
+Use `direct_unusable_attachment` for a damaged or unreadable file.
 
 If the sender sees a successful send but the physician cannot see the new
 data in the receiving EHR, use

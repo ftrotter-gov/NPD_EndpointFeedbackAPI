@@ -215,7 +215,35 @@ SCHEMA = json.loads(r"""
     "authentication": ["credentials-rejected", "token-endpoint-unreachable"],
     "authorization": ["insufficient-scope", "organization-not-authorized", "identity-unverifiable"],
     "fhir-processing": ["unsupported-operation", "unsupported-fhir-version", "invalid-resource", "unexpected-response"],
-    "direct-protocol": ["structured-data-exchange-needed-only-document-provided", "direct_message_sent_but_not_accessible_to_physician", "direct_address_exists_but_not_listed_in_directory"],
+    "direct-protocol": [
+      "direct_incorrect_cc_requirements",
+      "direct_required_copy_omitted",
+      "direct_required_copy_failed",
+      "direct_spam_sent",
+      "direct_spam_received",
+      "direct_delivery_unconfirmed",
+      "direct_urgent_acknowledgment_overdue",
+      "direct_suspected_prioritization_failure",
+      "direct_confirmed_prioritization_failure",
+      "direct_response_overdue",
+      "direct_expected_response_not_received",
+      "direct_review_overdue",
+      "AI_ERROR_automated_response_loop",
+      "AI_ERROR_unable_to_reach_human",
+      "AI_ERROR_escalation_failed",
+      "direct_lost_message",
+      "direct_duplicate_processing",
+      "AI_ERROR_undisclosed_ai_involvement",
+      "direct_incorrect_operational_behavior_classification",
+      "direct_message_improperly_discarded",
+      "direct_no_accountable_human",
+      "direct_address_exists_but_not_listed_in_directory",
+      "direct_message_sent_but_not_accessible_to_physician",
+      "structured-data-exchange-needed-only-document-provided",
+      "direct_misdirected_communication",
+      "direct_unsupported_communication_purpose",
+      "direct_unusable_attachment"
+    ],
     "record-content": ["records-retired", "record-conflation"],
     "service-operation": ["rate-limited", "service-unavailable"],
     "other": ["other"]
@@ -264,6 +292,52 @@ EXAMPLES = json.loads(r"""
     "outcome": "success",
     "issues": []
   },
+  "direct-ai-handoff": {
+    "schemaVersion": "1.0",
+    "reportId": "12fcf15b-3315-4517-a83c-ebeca57e0bcb",
+    "reporterRole": "requester",
+    "counterpartyReference": "Organization/specialty-clinic",
+    "endpointReference": "Endpoint/clinic-cardiology",
+    "interaction": {
+      "startedAt": "2026-12-23T14:00:00Z",
+      "endedAt": "2026-12-23T14:25:00Z"
+    },
+    "outcome": "failure",
+    "issues": [
+      {
+        "stage": "direct-protocol",
+        "code": "AI_ERROR_automated_response_loop",
+        "severity": "error",
+        "description": "The AI repeatedly requested the same completed step and prevented us from finishing the exchange."
+      },
+      {
+        "stage": "direct-protocol",
+        "code": "AI_ERROR_unable_to_reach_human",
+        "severity": "error",
+        "description": "We followed the instructions to reach a person, but the AI repeatedly returned us to automated intake."
+      }
+    ]
+  },
+  "direct-misdirected": {
+    "schemaVersion": "1.0",
+    "reportId": "cf7036fd-31a4-4a66-b2e3-591519109513",
+    "reporterRole": "responder",
+    "counterpartyReference": "Organization/referring-practice",
+    "endpointReference": "Endpoint/clinic-cardiology",
+    "interaction": {
+      "startedAt": "2026-12-23T14:00:00Z",
+      "endedAt": "2026-12-23T14:25:00Z"
+    },
+    "outcome": "failure",
+    "issues": [
+      {
+        "stage": "direct-protocol",
+        "code": "direct_misdirected_communication",
+        "severity": "error",
+        "description": "The message reached this department but was intended for another practice."
+      }
+    ]
+  },
   "direct-protocol": {
     "schemaVersion": "1.0",
     "reportId": "21f4be89-67a4-4b92-bd2c-99def3ac2c09",
@@ -281,6 +355,52 @@ EXAMPLES = json.loads(r"""
         "code": "structured-data-exchange-needed-only-document-provided",
         "severity": "error",
         "description": "We requested structured clinical entries for import. The Direct message contained only a scanned PDF, so the import could not proceed."
+      }
+    ]
+  },
+  "direct-required-cc": {
+    "schemaVersion": "1.0",
+    "reportId": "62ea6c79-5523-49a0-925d-4e78bc952125",
+    "reporterRole": "responder",
+    "counterpartyReference": "Organization/referring-practice",
+    "endpointReference": "Endpoint/clinic-cardiology",
+    "interaction": {
+      "startedAt": "2026-12-23T14:00:00Z",
+      "endedAt": "2026-12-23T14:25:00Z"
+    },
+    "outcome": "partial-success",
+    "issues": [
+      {
+        "stage": "direct-protocol",
+        "code": "direct_required_copy_omitted",
+        "severity": "error",
+        "description": "We received the message and the sender confirmed that the required departmental copy was omitted."
+      }
+    ]
+  },
+  "direct-urgent-request": {
+    "schemaVersion": "1.0",
+    "reportId": "688967c8-0c2f-449b-956d-41595d3b8477",
+    "reporterRole": "requester",
+    "counterpartyReference": "Organization/specialty-clinic",
+    "endpointReference": "Endpoint/clinic-cardiology",
+    "interaction": {
+      "startedAt": "2026-12-23T14:00:00Z",
+      "endedAt": "2026-12-23T14:25:00Z"
+    },
+    "outcome": "failure",
+    "issues": [
+      {
+        "stage": "direct-protocol",
+        "code": "direct_urgent_acknowledgment_overdue",
+        "severity": "error",
+        "description": "We marked the request urgent. Only an automated receipt arrived before the deadline for human acknowledgment."
+      },
+      {
+        "stage": "direct-protocol",
+        "code": "direct_suspected_prioritization_failure",
+        "severity": "information",
+        "description": "We believe the message warranted faster attention and request a review of the priority it received."
       }
     ]
   },

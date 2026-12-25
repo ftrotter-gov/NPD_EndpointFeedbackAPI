@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "12fcf15b-3315-4517-a83c-ebeca57e0bcb",
+  "reporterRole": "requester",
+  "counterpartyReference": "Organization/specialty-clinic",
+  "endpointReference": "Endpoint/clinic-cardiology",
+  "interaction": {
+    "startedAt": "2026-12-23T14:00:00Z",
+    "endedAt": "2026-12-23T14:25:00Z"
+  },
+  "outcome": "failure",
+  "issues": [
+    {
+      "stage": "direct-protocol",
+      "code": "AI_ERROR_automated_response_loop",
+      "severity": "error",
+      "description": "The AI repeatedly requested the same completed step and prevented us from finishing the exchange."
+    },
+    {
+      "stage": "direct-protocol",
+      "code": "AI_ERROR_unable_to_reach_human",
+      "severity": "error",
+      "description": "We followed the instructions to reach a person, but the AI repeatedly returned us to automated intake."
+    }
+  ]
+}

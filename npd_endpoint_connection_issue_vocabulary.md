@@ -18,7 +18,7 @@ Use this catalog to choose a stage and code for each problem in the issues array
 | [`authentication`](#authentication) | [`credentials-rejected`](#presented-credentials-were-rejected), [`token-endpoint-unreachable`](#token-endpoint-could-not-be-reached) |
 | [`authorization`](#authorization) | [`insufficient-scope`](#granted-scope-did-not-cover-the-request), [`organization-not-authorized`](#requesting-organization-not-authorized), [`identity-unverifiable`](#counterparty-identity-could-not-be-verified) |
 | [`fhir-processing`](#fhir-processing) | [`unsupported-operation`](#operation-not-supported), [`unsupported-fhir-version`](#fhir-version-not-supported), [`invalid-resource`](#resource-failed-validation), [`unexpected-response`](#response-was-well-formed-but-not-what-the-exchange-required) |
-| [`direct-protocol`](#direct-protocol) | [`structured-data-exchange-needed-only-document-provided`](#structured-data-was-needed-but-only-a-document-was-provided), [`direct_message_sent_but_not_accessible_to_physician`](#physician-cannot-access-the-direct-message-in-the-ehr), [`direct_address_exists_but_not_listed_in_directory`](#a-known-direct-address-is-missing-from-the-directory) |
+| [`direct-protocol`](#direct-protocol) | [Browse Direct issues by sender and recipient](#direct-protocol) |
 | [`record-content`](#record-content) | [`records-retired`](#records-exist-but-were-archived-away), [`record-conflation`](#returned-records-appear-to-belong-to-someone-else) |
 | [`service-operation`](#service-operation) | [`rate-limited`](#counterparty-throttled-the-reporter), [`service-unavailable`](#service-was-reachable-but-not-serving) |
 | [`other`](#other) | [`other`](#problem-not-covered-by-any-listed-code) |
@@ -285,7 +285,546 @@ A response arrived and parsed, but did not contain what the exchange required, a
 
 ## Direct protocol
 
-Problems observed during an exchange over Direct Secure Messaging. For errors processing a FHIR request or response, use the fhir-processing stage.
+Report what happened when addressing, sending, receiving or handling a Direct message. Use the [Direct address model](DirectAddressModel.md) to interpret CC rules, published behaviors and human accountability. For errors processing a FHIR request or response, use the fhir-processing stage.
+
+| Sender reports | Recipient reports |
+| --- | --- |
+| [Incorrect CC requirements](#incorrect-cc-requirements) | [Required CC omitted](#required-cc-omitted) |
+| [Required CC delivery failed](#required-cc-delivery-failed) | [Spam received](#spam-received) |
+| [Spam sent](#spam-sent) | [Physician cannot access the Direct message in the EHR](#physician-cannot-access-the-direct-message-in-the-ehr) |
+| [Delivery unconfirmed](#delivery-unconfirmed) | [Structured data was needed but only a document was provided](#structured-data-was-needed-but-only-a-document-was-provided) |
+| [Urgent message acknowledgment overdue](#urgent-message-acknowledgment-overdue) | [Misdirected communication](#misdirected-communication) |
+| [Suspected prioritization failure](#suspected-prioritization-failure) | [Unsupported communication purpose](#unsupported-communication-purpose) |
+| [Confirmed prioritization failure](#confirmed-prioritization-failure) | [Unusable attachment](#unusable-attachment) |
+| [Response overdue](#response-overdue) |  |
+| [Expected response not received](#expected-response-not-received) |  |
+| [Message review overdue](#message-review-overdue) |  |
+| [AI_ERROR — Trapped in an automated response loop](#ai_error--trapped-in-an-automated-response-loop) |  |
+| [AI_ERROR — Unable to reach a human](#ai_error--unable-to-reach-a-human) |  |
+| [AI_ERROR — Escalation failure](#ai_error--escalation-failure) |  |
+| [Lost message](#lost-message) |  |
+| [Duplicate processing](#duplicate-processing) |  |
+| [AI_ERROR — Undisclosed AI involvement](#ai_error--undisclosed-ai-involvement) |  |
+| [Incorrect operational behavior classification](#incorrect-operational-behavior-classification) |  |
+| [Message improperly discarded](#message-improperly-discarded) |  |
+| [No accountable human](#no-accountable-human) |  |
+| [A known Direct address is missing from the directory](#a-known-direct-address-is-missing-from-the-directory) |  |
+| [Physician cannot access the Direct message in the EHR](#physician-cannot-access-the-direct-message-in-the-ehr) |  |
+
+- Choose a column for the message at issue. A requester receiving a reply is the recipient of that message. Keep `reporterRole` tied to the exchange. The catalog’s `messagePerspectives` helps select a code and stays out of the report.
+- Distinguish transport confirmation, human acknowledgment, review and response. A receipt cannot show that anyone read or acted on the message. Some messages need no reply.
+- Use `AI_ERROR_` codes only with evidence that AI was involved in the reported behavior. A directory disclosure by itself cannot establish that AI caused an error.
+- Report individual observations. The NPD can assess patterns suggesting an unmonitored address over time. Keep message contents, identifiers and attachments out of reports.
+
+### Incorrect CC requirements
+
+**Stage** `direct-protocol` · **Code** `direct_incorrect_cc_requirements`<br>
+**Typical severity** `error` · **Typical outcome** `failure`
+
+The NPD lists the wrong required copy recipients for this practitioner or the selected FHIR PractitionerRole. Identify which published requirement is incorrect.
+
+> **When to use a different code**
+>
+> Use the omitted copy or failed copy code when the published requirement was correct. Selecting a role when a practitioner has several roles is part of discovery.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_incorrect_cc_requirements",
+  "severity": "error",
+  "description": "The practice confirmed that the NPD requires a copy to the wrong department for the selected role."
+}
+```
+
+### Required CC omitted
+
+**Stage** `direct-protocol` · **Code** `direct_required_copy_omitted`<br>
+**Typical severity** `error` · **Typical outcome** `partial-success`
+
+The recipient verified that the sender omitted a copy required by the applicable practitioner or PractitionerRole rule.
+
+> **When to use a different code**
+>
+> A failed delivery attempt has its own code. An address missing from a visible header alone may be insufficient to establish omission.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_required_copy_omitted",
+  "severity": "error",
+  "description": "We received the message and the sender confirmed that the required departmental copy was omitted."
+}
+```
+
+### Required CC delivery failed
+
+**Stage** `direct-protocol` · **Code** `direct_required_copy_failed`<br>
+**Typical severity** `error` · **Typical outcome** `partial-success`
+
+The sender attempted a required copy and received evidence that delivery to that address failed. Identify the affected endpoint when known.
+
+> **When to use a different code**
+>
+> Use delivery unconfirmed if no final status arrived. An omitted address belongs under required CC omitted.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_required_copy_failed",
+  "severity": "error",
+  "description": "The primary address received the message. The required departmental copy returned a delivery failure."
+}
+```
+
+### Spam sent
+
+**Stage** `direct-protocol` · **Code** `direct_spam_sent`<br>
+**Typical severity** `warning` · **Typical outcome** `unknown`
+
+The sender discovered that its Direct address sent an unsolicited commercial message.
+
+> **When to use a different code**
+>
+> Use spam received when reporting an incoming solicitation. An ordinary routing mistake belongs under misdirected communication.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_spam_sent",
+  "severity": "warning",
+  "description": "Our outgoing log shows that our Direct address sent an unsolicited commercial message."
+}
+```
+
+### Spam received
+
+**Stage** `direct-protocol` · **Code** `direct_spam_received`<br>
+**Typical severity** `warning` · **Typical outcome** `unknown`
+
+The recipient received an unsolicited commercial message at a Direct address.
+
+> **When to use a different code**
+>
+> Use misdirected communication for a message intended for another recipient. An unsolicited clinical notification alone does not establish spam.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_spam_received",
+  "severity": "warning",
+  "description": "We received an unsolicited commercial solicitation at this address."
+}
+```
+
+### Delivery unconfirmed
+
+**Stage** `direct-protocol` · **Code** `direct_delivery_unconfirmed`<br>
+**Typical severity** `warning` · **Typical outcome** `unknown`
+
+The expected protocol notification did not arrive within the applicable window, leaving delivery to this address unknown.
+
+> **When to use a different code**
+>
+> A delivery failure notice establishes a different outcome. For confirmed delivery followed by silence, check whether a reply was expected.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_delivery_unconfirmed",
+  "severity": "warning",
+  "description": "We requested final delivery confirmation and received neither confirmation nor a failure notice within the expected period."
+}
+```
+
+### Urgent message acknowledgment overdue
+
+**Stage** `direct-protocol` · **Code** `direct_urgent_acknowledgment_overdue`<br>
+**Typical severity** `error` · **Typical outcome** `failure`
+
+The sender marked the message urgent and the applicable deadline for the promised acknowledgment passed. Check coverage hours and when the clock starts.
+
+> **When to use a different code**
+>
+> A delivery receipt alone cannot satisfy a promise of human acknowledgment. Use response overdue for a missed deadline to answer the request.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_urgent_acknowledgment_overdue",
+  "severity": "error",
+  "description": "We marked the request urgent. Only an automated receipt arrived before the deadline for human acknowledgment."
+}
+```
+
+### Suspected prioritization failure
+
+**Stage** `direct-protocol` · **Code** `direct_suspected_prioritization_failure`<br>
+**Typical severity** `information` · **Typical outcome** `unknown`
+
+The sender believes the message warranted faster attention but lacks confirmation of the priority assigned. Keep this observation separate from confirmed failures.
+
+> **When to use a different code**
+>
+> Use confirmed prioritization failure when the recipient or reliable records verify the error. Report a known missed deadline separately.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_suspected_prioritization_failure",
+  "severity": "information",
+  "description": "We believe the message warranted faster attention and request a review of the priority it received."
+}
+```
+
+### Confirmed prioritization failure
+
+**Stage** `direct-protocol` · **Code** `direct_confirmed_prioritization_failure`<br>
+**Typical severity** `error` · **Typical outcome** `partial-success`
+
+The sender has confirmation from the receiving organization or other reliable evidence that it assigned the wrong priority.
+
+> **When to use a different code**
+>
+> A delay or an AI disclosure alone cannot establish a priority error. Use suspected prioritization failure when evidence is incomplete.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_confirmed_prioritization_failure",
+  "severity": "error",
+  "description": "The department confirmed that the message met its urgent criteria but remained in the routine queue."
+}
+```
+
+### Response overdue
+
+**Stage** `direct-protocol` · **Code** `direct_response_overdue`<br>
+**Typical severity** `error` · **Typical outcome** `failure`
+
+A published or agreed deadline for a substantive response passed without a qualifying reply or disposition.
+
+> **When to use a different code**
+>
+> Exclude one-way notices and informational copies. If a reply was expected but no deadline can be verified, use expected response not received.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_response_overdue",
+  "severity": "error",
+  "description": "The department acknowledged the request but the agreed response period ended without an answer."
+}
+```
+
+### Expected response not received
+
+**Stage** `direct-protocol` · **Code** `direct_expected_response_not_received`<br>
+**Typical severity** `information` · **Typical outcome** `unknown`
+
+The exchange reasonably called for a reply and the sender ended the attempt without receiving one. No specific response deadline is known.
+
+> **When to use a different code**
+>
+> Exclude communications for which silence is appropriate. Use response overdue for a missed deadline and delivery unconfirmed for a missing transport notification.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_expected_response_not_received",
+  "severity": "information",
+  "description": "We requested a reply and received none before we stopped waiting. No response deadline was published."
+}
+```
+
+### Message review overdue
+
+**Stage** `direct-protocol` · **Code** `direct_review_overdue`<br>
+**Typical severity** `error` · **Typical outcome** `partial-success`
+
+The sender has evidence that the message remained unread past the applicable review deadline.
+
+> **When to use a different code**
+>
+> A missing reply cannot establish that a message remained unread. Use response overdue if review occurred on time but the reply was late.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_review_overdue",
+  "severity": "error",
+  "description": "The department confirmed that nobody reviewed the message within the promised review period."
+}
+```
+
+### AI_ERROR — Trapped in an automated response loop
+
+**Stage** `direct-protocol` · **Code** `AI_ERROR_automated_response_loop`<br>
+**Typical severity** `error` · **Typical outcome** `failure`
+
+The sender encountered an AI that repeatedly requested a completed step and prevented the exchange from progressing.
+
+> **When to use a different code**
+>
+> One automated receipt, a legitimate clarification or repetition without evidence of AI involvement is insufficient.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "AI_ERROR_automated_response_loop",
+  "severity": "error",
+  "description": "The AI repeatedly requested the same completed step and prevented us from finishing the exchange."
+}
+```
+
+### AI_ERROR — Unable to reach a human
+
+**Stage** `direct-protocol` · **Code** `AI_ERROR_unable_to_reach_human`<br>
+**Typical severity** `error` · **Typical outcome** `failure`
+
+The sender tried to contact a person and the AI blocked the handoff or returned the sender to automated intake.
+
+> **When to use a different code**
+>
+> Use no accountable human when the organization cannot identify anyone responsible. A handoff still within its promised window is pending.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "AI_ERROR_unable_to_reach_human",
+  "severity": "error",
+  "description": "We followed the instructions to reach a person, but the AI repeatedly returned us to automated intake."
+}
+```
+
+### AI_ERROR — Escalation failure
+
+**Stage** `direct-protocol` · **Code** `AI_ERROR_escalation_failed`<br>
+**Typical severity** `error` · **Typical outcome** `failure`
+
+The sender has evidence that an AI responsible for escalation failed to act when the published escalation criteria were met.
+
+> **When to use a different code**
+>
+> Silence alone cannot establish that an internal escalation failed or that AI was involved.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "AI_ERROR_escalation_failed",
+  "severity": "error",
+  "description": "The department confirmed that its AI failed to alert the designated backup when the escalation deadline passed."
+}
+```
+
+### Lost message
+
+**Stage** `direct-protocol` · **Code** `direct_lost_message`<br>
+**Typical severity** `error` · **Typical outcome** `failure`
+
+The receiving organization confirmed receipt but cannot account for the message after checking its records.
+
+> **When to use a different code**
+>
+> An unanswered message or missing delivery confirmation alone cannot establish loss. Use message improperly discarded for a verified improper removal.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_lost_message",
+  "severity": "error",
+  "description": "The department confirmed receipt but could find no work item, transfer or disposition for the message."
+}
+```
+
+### Duplicate processing
+
+**Stage** `direct-protocol` · **Code** `direct_duplicate_processing`<br>
+**Typical severity** `warning` · **Typical outcome** `success`
+
+The sender verified that one request triggered redundant or conflicting work, for example when the individual and the department acted independently.
+
+> **When to use a different code**
+>
+> Delivery to multiple required addresses is expected. Check for duplicate actions on the same request.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_duplicate_processing",
+  "severity": "warning",
+  "description": "The practice confirmed that both the personal and departmental copies triggered separate processing of one referral."
+}
+```
+
+### AI_ERROR — Undisclosed AI involvement
+
+**Stage** `direct-protocol` · **Code** `AI_ERROR_undisclosed_ai_involvement`<br>
+**Typical severity** `warning` · **Typical outcome** `success`
+
+The listing says no AI is used, but the sender has evidence of AI participation in handling the message. This includes prioritizing, suggesting actions or generating replies under human supervision.
+
+> **When to use a different code**
+>
+> An ordinary automatic reply, a suspicion based on writing style or a missing disclosure alone does not establish a false declaration.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "AI_ERROR_undisclosed_ai_involvement",
+  "severity": "warning",
+  "description": "The listing says no AI is used. The department confirmed that AI helps prioritize incoming messages."
+}
+```
+
+### Incorrect operational behavior classification
+
+**Stage** `direct-protocol` · **Code** `direct_incorrect_operational_behavior_classification`<br>
+**Typical severity** `error` · **Typical outcome** `failure`
+
+The sender verified that the published classification misrepresents how the address operates. Identify the specific classification at issue.
+
+> **When to use a different code**
+>
+> Use the specific CC or AI disclosure code when applicable. An isolated late reply alone does not establish a wrong classification.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_incorrect_operational_behavior_classification",
+  "severity": "error",
+  "description": "The address is listed for two-way referral requests. The department confirmed it only distributes notices."
+}
+```
+
+### Message improperly discarded
+
+**Stage** `direct-protocol` · **Code** `direct_message_improperly_discarded`<br>
+**Typical severity** `error` · **Typical outcome** `failure`
+
+The sender has confirmation that a received message was deleted, suppressed or removed from review improperly.
+
+> **When to use a different code**
+>
+> Use lost message when the disposition is unknown. Exclude monitored quarantine and duplicate copies linked to an active request.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_message_improperly_discarded",
+  "severity": "error",
+  "description": "The department confirmed that the message was removed from the work queue without the required review."
+}
+```
+
+### No accountable human
+
+**Stage** `direct-protocol` · **Code** `direct_no_accountable_human`<br>
+**Typical severity** `error` · **Typical outcome** `failure`
+
+The receiving organization cannot identify a person responsible for handling messages at the address. This applies whether or not it uses AI.
+
+> **When to use a different code**
+>
+> A delayed reply, refusal to share a staff member’s name or a failed handoff alone does not establish missing accountability.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_no_accountable_human",
+  "severity": "error",
+  "description": "The organization confirmed that nobody was assigned responsibility for the inbox."
+}
+```
+
+### A known Direct address is missing from the directory
+
+**Stage** `direct-protocol` · **Code** `direct_address_exists_but_not_listed_in_directory`<br>
+**Typical severity** `warning` · **Typical outcome** `partial-success`
+
+The entity appears to have a Direct address, but the NPD listing does not include it. For example, the practice publishes a Direct address on its website and the directory lists only its FHIR endpoint.
+
+> **When to use a different code**
+>
+> If the listing contains an incorrect address, use directory-data-mismatch. If you have no evidence that a Direct address exists, use endpoint-missing.
+
+**Reporting guidance**
+
+- Identify the listed entity with counterpartyReference or, for a payer, counterpartyFpi when known.
+- If you know the public Direct address, put the bare address in proposedEndpointAddress. Omit it if you only know that an address exists. Do not invent an endpointReference.
+- Use error if the missing address blocked the exchange.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_address_exists_but_not_listed_in_directory",
+  "severity": "warning",
+  "description": "The practice publishes a Direct address on its website, but its NPD listing omits it."
+}
+```
+
+### Physician cannot access the Direct message in the EHR
+
+**Stage** `direct-protocol` · **Code** `direct_message_sent_but_not_accessible_to_physician`<br>
+**Typical severity** `error` · **Typical outcome** `failure`
+
+The sending system indicates that the Direct message was sent successfully, but the receiving EHR does not show the new data to the intended physician. A sent status alone cannot confirm delivery or physician access.
+
+The physician may need training on where to find incoming Direct messages. An EHR configuration issue could also route the message to an unexpected inbox or restrict access. Describe what the sender and physician observed and leave the cause open unless it has been verified.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_message_sent_but_not_accessible_to_physician",
+  "severity": "error",
+  "description": "The sending system showed the Direct message as sent. The physician checked the EHR inbox and chart but could not find the new data."
+}
+```
 
 ### Structured data was needed but only a document was provided
 
@@ -325,51 +864,69 @@ Check whether the receiving system can extract and validate the required clinica
 }
 ```
 
-### Physician cannot access the Direct message in the EHR
+### Misdirected communication
 
-**Stage** `direct-protocol` · **Code** `direct_message_sent_but_not_accessible_to_physician`<br>
+**Stage** `direct-protocol` · **Code** `direct_misdirected_communication`<br>
 **Typical severity** `error` · **Typical outcome** `failure`
 
-The sending system indicates that the Direct message was sent successfully, but the receiving EHR does not show the new data to the intended physician. A sent status alone cannot confirm delivery or physician access.
-
-The physician may need training on where to find incoming Direct messages. An EHR configuration issue could also route the message to an unexpected inbox or restrict access. Describe what the sender and physician observed and leave the cause open unless it has been verified.
-
-**Example issue**
-
-```json
-{
-  "stage": "direct-protocol",
-  "code": "direct_message_sent_but_not_accessible_to_physician",
-  "severity": "error",
-  "description": "The sending system showed the Direct message as sent. The physician checked the EHR inbox and chart but could not find the new data."
-}
-```
-
-### A known Direct address is missing from the directory
-
-**Stage** `direct-protocol` · **Code** `direct_address_exists_but_not_listed_in_directory`<br>
-**Typical severity** `warning` · **Typical outcome** `partial-success`
-
-The entity appears to have a Direct address, but the NPD listing does not include it. For example, the practice publishes a Direct address on its website and the directory lists only its FHIR endpoint.
+The recipient received a message intended for a different practitioner, organization or practitioner role. Handle potential misdelivery through the local privacy process and keep identifying details out of the report.
 
 > **When to use a different code**
 >
-> If the listing contains an incorrect address, use directory-data-mismatch. If you have no evidence that a Direct address exists, use endpoint-missing.
-
-**Reporting guidance**
-
-- Identify the listed entity with counterpartyReference or, for a payer, counterpartyFpi when known.
-- If you know the public Direct address, put the bare address in proposedEndpointAddress. Omit it if you only know that an address exists. Do not invent an endpointReference.
-- Use error if the missing address blocked the exchange.
+> A message addressed to the correct recipient for an explicitly excluded purpose belongs under unsupported communication purpose.
 
 **Example issue**
 
 ```json
 {
   "stage": "direct-protocol",
-  "code": "direct_address_exists_but_not_listed_in_directory",
-  "severity": "warning",
-  "description": "The practice publishes a Direct address on its website, but its NPD listing omits it."
+  "code": "direct_misdirected_communication",
+  "severity": "error",
+  "description": "The message reached this department but was intended for another practice."
+}
+```
+
+### Unsupported communication purpose
+
+**Stage** `direct-protocol` · **Code** `direct_unsupported_communication_purpose`<br>
+**Typical severity** `error` · **Typical outcome** `failure`
+
+The recipient received a communication for a purpose explicitly excluded by the published behavior of this address.
+
+> **When to use a different code**
+>
+> An unpublished preference is insufficient. Use misdirected communication if the sender intended another recipient.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_unsupported_communication_purpose",
+  "severity": "error",
+  "description": "We received a referral request at an address whose published rules explicitly exclude referrals."
+}
+```
+
+### Unusable attachment
+
+**Stage** `direct-protocol` · **Code** `direct_unusable_attachment`<br>
+**Typical severity** `error` · **Typical outcome** `failure`
+
+The recipient could not open, read or use the attachment because the file was corrupt or otherwise unusable.
+
+> **When to use a different code**
+>
+> Use structured-data-exchange-needed-only-document-provided when the document is readable but lacks the structured clinical data required for the exchange.
+
+**Example issue**
+
+```json
+{
+  "stage": "direct-protocol",
+  "code": "direct_unusable_attachment",
+  "severity": "error",
+  "description": "We received the message but could not open the damaged attachment."
 }
 ```
 
@@ -489,3 +1046,4 @@ description is required for this code and should describe the observed behavior,
 
 - [ClientImplementation.md](ClientImplementation.md)
 - [README.md#proposed-issue-vocabulary](README.md#proposed-issue-vocabulary)
+- [DirectAddressModel.md](DirectAddressModel.md)

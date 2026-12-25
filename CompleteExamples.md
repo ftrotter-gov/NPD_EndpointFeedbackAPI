@@ -8,6 +8,7 @@ view of an attempted exchange.
 - [Requester reporting a success](#requester-reporting-a-success)
 - [Responder reporting the same exchange](#responder-reporting-the-same-exchange)
 - [Pre-request discovery failure](#pre-request-discovery-failure)
+- [Direct message feedback](#direct-message-feedback)
 - [Direct message with only a scanned PDF](#direct-message-with-only-a-scanned-pdf)
 - [Correcting a listed endpoint address](#correcting-a-listed-endpoint-address)
 - [Direct address missing from a listed practice](#direct-address-missing-from-a-listed-practice)
@@ -156,6 +157,21 @@ the directory lookup failed.
   ]
 }
 ```
+
+## Direct message feedback
+
+These are independent reports with synthetic values. Each links to a complete
+JSON file included with both Python clients. Check server support before
+submitting any proposed code.
+
+| Sender reports | Recipient reports |
+| --- | --- |
+| [Urgent request](clients/python/src/npd_feedback/examples/direct-urgent-request.json) — The promised human acknowledgment is overdue. The sender suspects a priority error and requests review. | [Required CC omitted](clients/python/src/npd_feedback/examples/direct-required-cc.json) — The recipient confirmed that the sender omitted the required department. |
+| [Failed AI handoff](clients/python/src/npd_feedback/examples/direct-ai-handoff.json) — An AI repeats a completed step and blocks the path to a person. | [Misdirected communication](clients/python/src/npd_feedback/examples/direct-misdirected.json) — The recipient identifies a routing mistake without including the message content. |
+
+The [Direct catalog](npd_endpoint_connection_issue_vocabulary.md#direct-protocol)
+also includes an example issue for every code. Use separate issue entries
+when the same interaction has more than one independently observed problem.
 
 ## Direct message with only a scanned PDF
 

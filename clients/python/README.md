@@ -100,6 +100,23 @@ Point it at another environment with `--base` or `NPD_FEEDBACK_BASE_URL`
 `--operation`, `--resource-type`, `--http-method`, and `--issue` (repeatable,
 `stage:code:severity[:description]`).
 
+### Direct message feedback
+
+Review the [Direct address model](../../DirectAddressModel.md) and choose a
+[sender or recipient issue](../../npd_endpoint_connection_issue_vocabulary.md#direct-protocol).
+Use the original exchange role for `--role`, even when reporting a reply.
+The following commands print example reports locally.
+
+```sh
+npd-feedback example direct-urgent-request
+npd-feedback example direct-required-cc
+npd-feedback example direct-ai-handoff
+npd-feedback example direct-misdirected
+```
+
+Use fresh interaction times and report IDs for actual reports. Check the
+server's usage document for support before submitting proposed codes.
+
 ### Suggesting directory corrections
 
 Both versions of the client support the [proposed correction fields](../../README.md#directory-corrections).
