@@ -7,6 +7,13 @@ separate report describing what they observed.
 See the [README](README.md) for the full proposal and
 [Complete examples](CompleteExamples.md) for JSON request bodies.
 
+Include successful exchanges in the normal reporting workflow. When the
+goal was met without incident, use `"outcome": "success"` and `"issues": []`.
+For a one-way Direct notice, a reply may be unnecessary. Judge success
+against the intended task and the evidence available to your side. A
+delivery receipt alone cannot establish human review. See the
+[reporting roadmap](ReportingRoadmap.md) for planned evidence requirements.
+
 Status: this document describes the same initial design proposal as the README
 (document version 0.2). The endpoints, fields, and values below are proposed,
 not an existing NPD API contract.

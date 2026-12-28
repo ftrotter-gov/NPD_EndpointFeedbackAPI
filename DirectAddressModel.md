@@ -13,3 +13,13 @@ Direct Secure Messaging is a healthcare communication protocol that uses email, 
 5. **Every received message must be accounted for.** Automated prioritization may change the order in which messages receive human attention. It must never silently discard messages or indefinitely prevent their review.
 
 6. **The NPD Endpoint Feedback API will accept operational feedback describing deviations from this model.** Participants may report circumstances in which the actual behavior of a Direct address deviates from its published characteristics, required addressing relationships or expected operational behaviors.
+
+## Implementation status
+
+The [directory proposal and examples](https://github.com/ftrotter-gov/npd_endpoint_types/blob/a9c42b5f2be1e7335d89ba41a290f345a54888d0/direct/README.md)
+implement items 1–3 in an offline resolver. The AI declaration in item 4
+is deferred until after the CC work. Item 5 describes the receiving
+organization’s responsibility. The [Direct issue vocabulary](npd_endpoint_connection_issue_vocabulary.md#direct-protocol)
+covers item 6. Participants should also report clean successes. The
+[reporting roadmap](ReportingRoadmap.md) distinguishes human involvement
+in preparing a report from AI involvement in handling a message.

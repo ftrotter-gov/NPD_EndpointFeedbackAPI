@@ -19,6 +19,13 @@ errors.
   [Direct issues by sender and recipient](npd_endpoint_connection_issue_vocabulary.md#direct-protocol).
 - Compare requester and responder reports in the
   [complete examples](CompleteExamples.md).
+- See the [reporting decisions and remaining work](ReportingRoadmap.md) for
+  human review, observations and confirmed findings.
+
+**Report routine successes as well as problems.** When an exchange achieves
+its purpose without incident, send `"outcome": "success"` and `"issues": []`.
+The [success example](CompleteExamples.md#requester-reporting-a-success)
+shows a complete report.
 
 Status: Initial design proposal, document version 0.2. The URL, fields, and
 NPD-specific code values below are proposed, not an existing NPD API contract.
